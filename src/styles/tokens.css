@@ -6,6 +6,7 @@
   --green-ink: #007a50;
   --red: #ff4d4f;
   --red-ink: #c21f21;
+  --orange: #ff8a00;
   --cream: #edffde;
   --ink: #1a1a1a;
   --text: #333333;
@@ -253,6 +254,13 @@ a {
   background: var(--green);
   border-color: var(--green);
   color: var(--ink);
+}
+
+.pill-live {
+  background: var(--orange);
+  border-color: var(--orange);
+  color: var(--ink);
+  margin-bottom: 16px;
 }
 
 .pill-secondary {

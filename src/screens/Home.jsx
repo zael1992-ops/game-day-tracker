@@ -41,6 +41,11 @@ export default function Home() {
       <p className="hero-tagline">Game Tracking App<br />Built just for you</p>
 
       <div className="hero-body hero-body-bottom">
+        {isAdmin && (
+          <Link to="/live" className="pill pill-live">
+            Live Now{liveCount > 0 ? ` (${liveCount})` : ''}
+          </Link>
+        )}
         {activeCount > 0 && (
           <Link to="/games/active" className="pill pill-status">
             <strong>{activeCount} game{plural(activeCount)} in progress</strong>
@@ -59,20 +64,13 @@ export default function Home() {
             <span>Tap to start one</span>
           </Link>
         )}
-        {isAdmin && liveCount > 0 && (
-          <Link to="/live" className="pill pill-status">
-            <strong>{liveCount} game{plural(liveCount)} live now</strong>
-            <span>Everyone's games</span>
-          </Link>
-        )}
-        {(activeCount > 0 || pendingCount > 0 || todayCount > 0 || (isAdmin && liveCount > 0)) && <div style={{ height: 8 }} />}
+        {(activeCount > 0 || pendingCount > 0 || todayCount > 0) && <div style={{ height: 8 }} />}
         <Link to="/game/new" className="pill pill-primary">Start New Game</Link>
         <Link to="/teams" className="pill pill-tertiary">Manage Teams</Link>
         <Link to="/stats" className="pill pill-tertiary">Statistics</Link>
         {isAdmin && <Link to="/leagues" className="pill pill-tertiary">Leagues and Schedules</Link>}
         <InstallButton />
         <div style={{ display: 'flex', justifyContent: 'center', gap: 20, marginTop: 8, flexWrap: 'wrap' }}>
-          {isAdmin && <Link to="/live" className="hero-link">Live now</Link>}
           {isAdmin && <Link to="/deleted" className="hero-link">Recently deleted</Link>}
           <button type="button" onClick={handleLogOut} className="hero-link">Log out</button>
         </div>
