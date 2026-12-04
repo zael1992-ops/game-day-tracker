@@ -219,6 +219,7 @@ a {
 }
 
 .hero-link {
+  text-align: center;
   color: #fff;
   background: none;
   border: none;
@@ -715,18 +716,21 @@ select.field {
 .game-card-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
+  align-items: start;
   gap: 8px;
 }
 
 .game-card-team {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
+  text-align: center;
 }
 
 .game-card-team-b {
+  flex-direction: column-reverse;
   justify-content: flex-end;
 }
 
@@ -739,13 +743,12 @@ select.field {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow-wrap: anywhere;
-}
-
-.game-card-team-b .game-card-name {
-  text-align: right;
+  max-width: 100%;
 }
 
 .game-card-score {
+  align-self: center;
+  margin-top: -14px;
   font-family: var(--font-display);
   font-size: 24px;
   color: var(--ink);
@@ -1545,4 +1548,81 @@ select.field {
 
 .numpad-key-small {
   font-size: 15px;
+}
+
+/* Day switcher on Today's Games */
+.day-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.day-switch .btn {
+  width: 52px;
+  font-size: 24px;
+  line-height: 1;
+}
+
+.day-switch strong {
+  font-size: 17px;
+  color: var(--ink);
+  text-align: center;
+}
+
+/* League label on game cards */
+.league-tag {
+  align-self: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--green-ink);
+  background: #e6f9f1;
+  border-radius: 999px;
+  padding: 3px 10px;
+  text-align: center;
+}
+
+.league-tag.friendly {
+  color: var(--muted);
+  background: var(--bg);
+}
+
+.stale-note {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--amber-ink);
+  background: var(--amber-bg);
+  border-radius: var(--radius);
+  padding: 6px 10px;
+  text-align: center;
+}
+
+.tabs-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.champion-banner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: #fff;
+  text-align: center;
+}
+
+.champion-banner span {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--green);
+}
+
+.champion-banner strong {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 20px;
 }

@@ -10,7 +10,7 @@
 import { supabase } from './supabaseClient.js';
 
 function fromTeamRow(r) {
-  return { id: r.id, name: r.name, color: r.color, logo: r.logo, ownerId: r.owner_id };
+  return { id: r.id, name: r.name, color: r.color, logo: r.logo, ownerId: r.owner_id, deletedAt: r.deleted_at ?? null, deletedBy: r.deleted_by ?? null };
 }
 
 function fromGameRow(r) {
@@ -25,6 +25,10 @@ function fromGameRow(r) {
     status: r.status,
     shareToken: r.share_token,
     ownerId: r.owner_id,
+    deletedAt: r.deleted_at ?? null,
+    deletedBy: r.deleted_by ?? null,
+    fixtureId: r.fixture_id ?? null,
+    divisionId: r.division_id ?? null,
     createdAt: r.created_at,
     kickoffAt: r.kickoff_at ?? r.created_at,
   };
@@ -56,8 +60,13 @@ function fromPersonRow(r) {
 }
 
 // --- Teams ---------------------------------------------------------
-export async function listTeams() {
-  const { data, error } = await supabase.from('teams').select('*').order('created_at');
+// Teams in Recently Deleted are left out. Screens that only need a
+// team's name for an old game pass includeDeleted, so past games keep
+// showing the right name while a team is in Recently Deleted.
+export async function listTeams({ includeDeleted = false } = {}) {
+  let query = supabase.from('teams').select('*').order('created_at');
+  if (!includeDeleted) query = query.is('deleted_at', null);
+  const { data, error } = await query;
   if (error) throw error;
   return data.map(fromTeamRow);
 }
@@ -81,11 +90,17 @@ export async function updateTeamLogo(teamId, logo) {
 // Only the account that created a team can delete it (database rule).
 // When someone else's team is targeted, the database deletes nothing and
 // reports no error, so check that a row actually went away.
-// The database only allows the team's creator or a GM (admin) to
-// delete it. When neither applies it deletes nothing and reports no
-// error, so check that a row actually went away.
+// Deleting a team moves it to Recently Deleted (GM only screen) instead
+// of erasing it. The database only lets the team's creator or a GM do
+// this; when neither applies nothing changes and no error comes back, so
+// check that a row was actually updated.
 export async function deleteTeam(teamId) {
-  const { data, error } = await supabase.from('teams').delete().eq('id', teamId).select('id');
+  const { data, error } = await supabase
+    .from('teams')
+    .update({ deleted_at: new Date().toISOString(), deleted_by: await currentUserId() })
+    .eq('id', teamId)
+    .is('deleted_at', null)
+    .select('id');
   if (error) throw error;
   if (!data || data.length === 0) {
     throw new Error('Only the account that created this team, or a GM, can delete it.');
@@ -140,7 +155,7 @@ export async function deleteRosterSlot(slotId) {
 
 // --- Games -----------------------------------------------------------
 export async function listGames() {
-  const { data, error } = await supabase.from('games').select('*').order('kickoff_at', { ascending: false });
+  const { data, error } = await supabase.from('games').select('*').is('deleted_at', null).order('kickoff_at', { ascending: false });
   if (error) throw error;
   return data.map(fromGameRow);
 }
@@ -151,9 +166,11 @@ export async function getGame(gameId) {
   return fromGameRow(data);
 }
 
-export async function insertGame({ teamAId, teamBId, teamAName, teamBName, kickoffAt }) {
+export async function insertGame({ teamAId, teamBId, teamAName, teamBName, kickoffAt, fixtureId = null, divisionId = null }) {
   const row = { team_a_id: teamAId, team_b_id: teamBId, team_a_name: teamAName, team_b_name: teamBName };
   if (kickoffAt) row.kickoff_at = kickoffAt;
+  if (fixtureId) row.fixture_id = fixtureId;
+  if (divisionId) row.division_id = divisionId;
   const { data, error } = await supabase
     .from('games')
     .insert(row)
@@ -219,13 +236,14 @@ export async function listPendingGamesForTeam(teamId) {
     .from('games')
     .select('*')
     .eq('status', 'pending_confirmation')
+    .is('deleted_at', null)
     .or(`team_a_id.eq.${teamId},team_b_id.eq.${teamId}`);
   if (error) throw error;
   return data.map(fromGameRow);
 }
 
 export async function listActiveGames() {
-  const { data, error } = await supabase.from('games').select('*').eq('status', 'active').order('kickoff_at', { ascending: false });
+  const { data, error } = await supabase.from('games').select('*').eq('status', 'active').is('deleted_at', null).order('kickoff_at', { ascending: false });
   if (error) throw error;
   return data.map(fromGameRow);
 }
@@ -235,20 +253,78 @@ export async function listMyPendingGames() {
     .from('games')
     .select('*')
     .eq('status', 'pending_confirmation')
+    .is('deleted_at', null)
     .order('kickoff_at', { ascending: false });
   if (error) throw error;
   return data.map(fromGameRow);
 }
 
-// Deletes a game and all of its plays for good. Allowed for the game's
-// creator and for GMs; anyone else gets an error instead of a silent no-op.
+// Deleting a game moves it (and its plays) to Recently Deleted instead
+// of erasing it. Allowed for the game's creator and for GMs.
 export async function deleteGame(gameId) {
-  const { data, error } = await supabase.from('games').delete().eq('id', gameId).select('id');
+  const { data, error } = await supabase
+    .from('games')
+    .update({ deleted_at: new Date().toISOString(), deleted_by: await currentUserId() })
+    .eq('id', gameId)
+    .is('deleted_at', null)
+    .select('id');
   if (error) throw error;
   if (!data || data.length === 0) {
     throw new Error('Only the account that created this game, or a GM, can delete it.');
   }
 }
+
+// --- Recently Deleted (GM only) -------------------------------------
+const KEEP_DAYS = 30;
+
+async function currentUserId() {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.user?.id ?? null;
+}
+
+export async function listRecentlyDeleted() {
+  const [teams, games] = await Promise.all([
+    supabase.from('teams').select('*').not('deleted_at', 'is', null).order('deleted_at', { ascending: false }),
+    supabase.from('games').select('*').not('deleted_at', 'is', null).order('deleted_at', { ascending: false }),
+  ]);
+  if (teams.error) throw teams.error;
+  if (games.error) throw games.error;
+  return { teams: teams.data.map(fromTeamRow), games: games.data.map(fromGameRow) };
+}
+
+export async function restoreTeam(teamId) {
+  const { error } = await supabase.from('teams').update({ deleted_at: null, deleted_by: null }).eq('id', teamId);
+  if (error) throw error;
+}
+
+export async function restoreGame(gameId) {
+  const { error } = await supabase.from('games').update({ deleted_at: null, deleted_by: null }).eq('id', gameId);
+  if (error) throw error;
+}
+
+// Erase for good. A team takes its roster with it; a game takes its plays.
+export async function eraseTeam(teamId) {
+  const { error } = await supabase.from('teams').delete().eq('id', teamId).not('deleted_at', 'is', null);
+  if (error) throw error;
+}
+
+export async function eraseGame(gameId) {
+  const { error } = await supabase.from('games').delete().eq('id', gameId).not('deleted_at', 'is', null);
+  if (error) throw error;
+}
+
+// Anything in Recently Deleted for more than 30 days is erased.
+export async function eraseExpired() {
+  const cutoff = new Date(Date.now() - KEEP_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  const [teams, games] = await Promise.all([
+    supabase.from('teams').delete().lt('deleted_at', cutoff),
+    supabase.from('games').delete().lt('deleted_at', cutoff),
+  ]);
+  if (teams.error) throw teams.error;
+  if (games.error) throw games.error;
+}
+
+export const RECENTLY_DELETED_DAYS = KEEP_DAYS;
 
 export async function abandonGame(gameId) {
   const { error } = await supabase.from('games').update({ status: 'abandoned' }).eq('id', gameId);
@@ -256,7 +332,7 @@ export async function abandonGame(gameId) {
 }
 
 export async function listConfirmedGames() {
-  const { data, error } = await supabase.from('games').select('*').eq('status', 'confirmed').order('kickoff_at', { ascending: false });
+  const { data, error } = await supabase.from('games').select('*').eq('status', 'confirmed').is('deleted_at', null).order('kickoff_at', { ascending: false });
   if (error) throw error;
   return data.map(fromGameRow);
 }
@@ -276,7 +352,7 @@ export async function listPlaysForGames(gameIds) {
 }
 
 export async function listConfirmedPlays() {
-  const { data: confirmedGames, error: gamesError } = await supabase.from('games').select('id').eq('status', 'confirmed');
+  const { data: confirmedGames, error: gamesError } = await supabase.from('games').select('id').eq('status', 'confirmed').is('deleted_at', null);
   if (gamesError) throw gamesError;
   const ids = confirmedGames.map((g) => g.id);
   if (ids.length === 0) return [];
@@ -307,4 +383,192 @@ export async function insertPlay({ gameId, side, type, subType = null, primaryNu
 export async function undoPlay(playId) {
   const { error } = await supabase.from('plays').update({ is_undone: true }).eq('id', playId);
   if (error) throw error;
+}
+
+// --- Leagues, seasons, divisions, fixtures --------------------------
+// Everyone logged in can read these; only the GM can change them
+// (enforced by the database, see supabase/leagues.sql).
+export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+export const SEASON_NAMES = ['Winter', 'Spring', 'Summer', 'Fall'];
+export const CATEGORIES = ['Mix', 'Men', 'Women'];
+export const STAGES = { regular: 'Regular season', playoffs: 'Playoffs', final: 'Final' };
+
+export function divisionLabel(d) {
+  return d ? `${WEEKDAYS[d.weekday]} ${d.category} ${d.level}` : '';
+}
+
+const fromLeagueRow = (r) => ({ id: r.id, name: r.name });
+const fromSeasonRow = (r) => ({ id: r.id, leagueId: r.league_id, name: r.name, year: r.year });
+const fromDivisionRow = (r) => ({
+  id: r.id, seasonId: r.season_id, weekday: r.weekday, category: r.category, level: r.level,
+  timeSlots: r.time_slots || [], field: r.field || '',
+  completedAt: r.completed_at || null, championTeamId: r.champion_team_id || null, championName: r.champion_name || null,
+});
+const fromFixtureRow = (r) => ({
+  id: r.id, divisionId: r.division_id, week: r.week, kickoffAt: r.kickoff_at, field: r.field || '',
+  teamAId: r.team_a_id, teamBId: r.team_b_id, teamAName: r.team_a_name, teamBName: r.team_b_name, status: r.status,
+  stage: r.stage || 'regular',
+});
+
+// Leagues with their seasons and divisions, in one go, for setup screens,
+// filters and labels.
+export async function listLeagueTree() {
+  const [l, s, d] = await Promise.all([
+    supabase.from('leagues').select('*').order('name'),
+    supabase.from('seasons').select('*').order('year', { ascending: false }).order('created_at', { ascending: false }),
+    supabase.from('divisions').select('*').order('weekday'),
+  ]);
+  for (const res of [l, s, d]) if (res.error) throw res.error;
+  const divisions = d.data.map(fromDivisionRow);
+  const seasons = s.data.map(fromSeasonRow).map((x) => ({ ...x, divisions: divisions.filter((y) => y.seasonId === x.id) }));
+  return l.data.map(fromLeagueRow).map((x) => ({ ...x, seasons: seasons.filter((y) => y.leagueId === x.id) }));
+}
+
+// Flat lookup: divisionId -> { label, league, season }
+export function divisionIndex(tree) {
+  const idx = {};
+  for (const l of tree) for (const s of l.seasons) for (const d of s.divisions) {
+    idx[d.id] = { ...d, label: divisionLabel(d), league: l.name, season: `${s.name} ${s.year}`, seasonId: s.id, leagueId: l.id };
+  }
+  return idx;
+}
+
+export async function insertLeague(name) {
+  const { data, error } = await supabase.from('leagues').insert({ name: name.trim() }).select().single();
+  if (error) throw error;
+  return fromLeagueRow(data);
+}
+
+export async function deleteLeague(id) {
+  const { error } = await supabase.from('leagues').delete().eq('id', id);
+  if (error) throw error;
+}
+
+export async function insertSeason({ leagueId, name, year }) {
+  const { data, error } = await supabase
+    .from('seasons')
+    .insert({ league_id: leagueId, name, year })
+    .select().single();
+  if (error) throw error;
+  return fromSeasonRow(data);
+}
+
+export async function deleteSeason(id) {
+  const { error } = await supabase.from('seasons').delete().eq('id', id);
+  if (error) throw error;
+}
+
+export async function insertDivision({ seasonId, weekday, category, level, timeSlots, field }) {
+  const { data, error } = await supabase
+    .from('divisions')
+    .insert({ season_id: seasonId, weekday, category, level: level.trim(), time_slots: timeSlots, field: field || null })
+    .select().single();
+  if (error) throw error;
+  return fromDivisionRow(data);
+}
+
+export async function updateDivision(id, { timeSlots, field }) {
+  const { error } = await supabase.from('divisions').update({ time_slots: timeSlots, field: field || null }).eq('id', id);
+  if (error) throw error;
+}
+
+// Finish a division and name its champion; reopen undoes it.
+export async function completeDivision(id, championTeamId, championName) {
+  const { error } = await supabase
+    .from('divisions')
+    .update({ completed_at: new Date().toISOString(), champion_team_id: championTeamId, champion_name: championName })
+    .eq('id', id);
+  if (error) throw error;
+}
+
+export async function reopenDivision(id) {
+  const { error } = await supabase
+    .from('divisions')
+    .update({ completed_at: null, champion_team_id: null, champion_name: null })
+    .eq('id', id);
+  if (error) throw error;
+}
+
+export async function deleteDivision(id) {
+  const { error } = await supabase.from('divisions').delete().eq('id', id);
+  if (error) throw error;
+}
+
+export async function listDivisionTeamIds(divisionId) {
+  const { data, error } = await supabase.from('division_teams').select('team_id').eq('division_id', divisionId);
+  if (error) throw error;
+  return data.map((r) => r.team_id);
+}
+
+export async function setDivisionTeam(divisionId, teamId, enrolled) {
+  const q = enrolled
+    ? supabase.from('division_teams').insert({ division_id: divisionId, team_id: teamId })
+    : supabase.from('division_teams').delete().eq('division_id', divisionId).eq('team_id', teamId);
+  const { error } = await q;
+  if (error && error.code !== '23505') throw error;
+}
+
+export async function listFixtures(divisionId) {
+  const { data, error } = await supabase.from('fixtures').select('*').eq('division_id', divisionId).order('week').order('kickoff_at');
+  if (error) throw error;
+  return data.map(fromFixtureRow);
+}
+
+export async function insertFixtures(rows) {
+  const { error } = await supabase.from('fixtures').insert(rows.map((f) => ({
+    division_id: f.divisionId, week: f.week, stage: f.stage || 'regular', kickoff_at: f.kickoffAt, field: f.field || null,
+    team_a_id: f.teamAId, team_b_id: f.teamBId, team_a_name: f.teamAName, team_b_name: f.teamBName,
+  })));
+  if (error) throw error;
+}
+
+export async function updateFixture(id, changes) {
+  const row = {};
+  if ('status' in changes) row.status = changes.status;
+  if ('kickoffAt' in changes) row.kickoff_at = changes.kickoffAt;
+  if ('field' in changes) row.field = changes.field || null;
+  const { error } = await supabase.from('fixtures').update(row).eq('id', id);
+  if (error) throw error;
+}
+
+export async function deleteFixture(id) {
+  const { error } = await supabase.from('fixtures').delete().eq('id', id);
+  if (error) throw error;
+}
+
+// Fixtures between two moments, with each one's game (if started).
+export async function listFixturesBetween(from, to) {
+  const { data, error } = await supabase.rpc('list_fixtures_between', { p_from: from.toISOString(), p_to: to.toISOString() });
+  if (error) throw error;
+  return data.map((r) => ({
+    id: r.id, divisionId: r.division_id, week: r.week, stage: r.stage || 'regular', kickoffAt: r.kickoff_at, field: r.field || '', status: r.status,
+    teamAId: r.team_a_id, teamBId: r.team_b_id, teamAName: r.team_a_name, teamBName: r.team_b_name,
+    teamALogo: r.team_a_logo, teamBLogo: r.team_b_logo,
+    divisionLabel: r.division_label, leagueName: r.league_name, seasonLabel: r.season_label,
+    gameId: r.game_id, gameStatus: r.game_status, gameScoreA: r.game_score_a, gameScoreB: r.game_score_b,
+  }));
+}
+
+// Starts the game for a fixture. If someone already started it, the
+// database refuses (one game per fixture) and this says so.
+export async function startFixtureGame(f) {
+  try {
+    return await insertGame({
+      teamAId: f.teamAId, teamBId: f.teamBId, teamAName: f.teamAName, teamBName: f.teamBName,
+      kickoffAt: f.kickoffAt, fixtureId: f.id, divisionId: f.divisionId,
+    });
+  } catch (err) {
+    if (err.code === '23505') throw new Error('Someone already started tracking this game.');
+    throw err;
+  }
+}
+
+// Last logged play per game, for the GM's Live now screen.
+export async function lastPlayTimes(gameIds) {
+  if (gameIds.length === 0) return {};
+  const { data, error } = await supabase.from('plays').select('game_id, created_at').in('game_id', gameIds);
+  if (error) throw error;
+  const out = {};
+  for (const r of data) if (!out[r.game_id] || r.created_at > out[r.game_id]) out[r.game_id] = r.created_at;
+  return out;
 }

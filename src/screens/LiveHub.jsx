@@ -47,7 +47,7 @@ export default function LiveHub() {
 
   useEffect(() => {
     (async () => {
-      const [foundGame, foundPlays, teams] = await Promise.all([getGame(gameId), listPlays(gameId), listTeams()]);
+      const [foundGame, foundPlays, teams] = await Promise.all([getGame(gameId), listPlays(gameId), listTeams({ includeDeleted: true })]);
       setGame(foundGame);
       setPlays(foundPlays);
       const foundTeamA = teams.find((t) => t.id === foundGame.teamAId) || null;
@@ -198,7 +198,7 @@ export default function LiveHub() {
           name={nameA}
           logo={teamA?.logo}
           label="Local"
-          onRename={teamA ? null : () => setRenamingSide('A')}
+          onRename={teamA || game.teamAId ? null : () => setRenamingSide('A')}
           {...panelHandlers('A')}
         />
 
@@ -209,7 +209,7 @@ export default function LiveHub() {
           name={nameB}
           logo={teamB?.logo}
           label="Visitor"
-          onRename={teamB ? null : () => setRenamingSide('B')}
+          onRename={teamB || game.teamBId ? null : () => setRenamingSide('B')}
           {...panelHandlers('B')}
         />
 

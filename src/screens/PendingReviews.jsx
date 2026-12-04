@@ -11,7 +11,7 @@ export default function PendingReviews() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    Promise.all([listMyPendingGames(), listTeams()]).then(([g, t]) => {
+    Promise.all([listMyPendingGames(), listTeams({ includeDeleted: true })]).then(([g, t]) => {
       setGames(g);
       setTeams(t);
       setLoading(false);

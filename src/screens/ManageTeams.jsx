@@ -21,7 +21,7 @@ import { parseRosterPaste } from '../lib/rosterImport.js';
 import { useAuth } from '../lib/AuthContext.jsx';
 
 export default function ManageTeams() {
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const [teams, setTeams] = useState([]);
   const [loading, setLoading] = useState(true);
   const [newTeamName, setNewTeamName] = useState('');
@@ -156,9 +156,12 @@ export default function ManageTeams() {
   async function handleDeleteTeam(teamId, teamName) {
     const team = teams.find((t) => t.id === teamId);
     const othersTeam = team?.ownerId && user?.id && team.ownerId !== user.id;
+    const undo = isAdmin
+      ? 'It moves to Recently Deleted, where you can restore it for 30 days.'
+      : 'Only the GM can restore it.';
     const warning = othersTeam
-      ? `${teamName} was created by another account. Delete it anyway? This removes its roster too and can't be undone.`
-      : `Delete ${teamName}? This removes its roster too and can't be undone.`;
+      ? `${teamName} was created by another account. Delete it anyway? ${undo}`
+      : `Delete ${teamName}? ${undo}`;
     if (!window.confirm(warning)) return;
     try {
       await deleteTeam(teamId);

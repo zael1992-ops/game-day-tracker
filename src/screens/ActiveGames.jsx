@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AppScreen from '../components/AppScreen.jsx';
 import { listActiveGames, listTeams, listPlaysForGames, abandonGame } from '../lib/dataStore.js';
+import { useAuth } from '../lib/AuthContext.jsx';
 import GameCard from '../components/GameCard.jsx';
 import { formatKickoff } from '../lib/kickoff.js';
 
 export default function ActiveGames() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [games, setGames] = useState([]);
   const [teams, setTeams] = useState([]);
   const [scores, setScores] = useState({}); // gameId -> { A, B }
@@ -14,7 +16,9 @@ export default function ActiveGames() {
 
   useEffect(() => {
     (async () => {
-      const [g, t] = await Promise.all([listActiveGames(), listTeams()]);
+      const [all, t] = await Promise.all([listActiveGames(), listTeams({ includeDeleted: true })]);
+      // Your own games. The GM sees everyone's under Live now.
+      const g = all.filter((x) => !user || x.ownerId === user.id);
       // A game's saved score is only written when it ends, so for games
       // still in progress the current score comes from their plays.
       const plays = await listPlaysForGames(g.map((game) => game.id));

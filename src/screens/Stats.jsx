@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import AppScreen from '../components/AppScreen.jsx';
-import { listConfirmedGames, listTeams, listRosterSlots, listPlaysForGames, deleteGame } from '../lib/dataStore.js';
+import { listConfirmedGames, listTeams, listRosterSlots, listPlaysForGames, deleteGame, listLeagueTree, divisionIndex, divisionLabel } from '../lib/dataStore.js';
 import { useAuth } from '../lib/AuthContext.jsx';
 import SwipeToDelete from '../components/SwipeToDelete.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
@@ -14,14 +14,28 @@ export default function Stats() {
   const [games, setGames] = useState([]);
   const [teams, setTeams] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [tree, setTree] = useState([]);
+  // 'all' | 'friendly' | 'season:<id>' | 'division:<id>'
+  const [filter, setFilter] = useState('all');
 
   useEffect(() => {
-    Promise.all([listConfirmedGames(), listTeams()]).then(([g, t]) => {
+    Promise.all([listConfirmedGames(), listTeams({ includeDeleted: true }), listLeagueTree().catch(() => [])]).then(([g, t, tr]) => {
       setGames(g);
       setTeams(t);
+      setTree(tr);
       setLoading(false);
     });
   }, []);
+
+  const divisions = divisionIndex(tree);
+  const matches = (g) => {
+    if (filter === 'all') return true;
+    if (filter === 'friendly') return !g.divisionId;
+    const [kind, id] = filter.split(':');
+    if (kind === 'division') return g.divisionId === id;
+    if (kind === 'season') return divisions[g.divisionId]?.seasonId === id;
+    return true;
+  };
 
   return (
     <AppScreen title="Statistics">
@@ -30,19 +44,40 @@ export default function Stats() {
         <button type="button" role="tab" aria-selected={tab === 'team'} className={`tab${tab === 'team' ? ' is-active' : ''}`} onClick={() => setTab('team')}>Team Stats</button>
       </div>
 
+      {tree.length > 0 && (
+        <select className="field" aria-label="League filter" value={filter} onChange={(e) => setFilter(e.target.value)}>
+          <option value="all">All games</option>
+          <option value="friendly">Friendlies only</option>
+          {tree.map((l) => l.seasons.map((se) => (
+            <optgroup key={se.id} label={`${l.name} · ${se.name} ${se.year}`}>
+              <option value={`season:${se.id}`}>All of {l.name} {se.name} {se.year}</option>
+              {se.divisions.map((d) => <option key={d.id} value={`division:${d.id}`}>{divisionLabel(d)}</option>)}
+            </optgroup>
+          )))}
+        </select>
+      )}
+
       {loading && <p className="empty-state">Loading...</p>}
 
-      {!loading && tab === 'games' && <GamesRegistry games={games} teams={teams} onDeleted={(id) => setGames((prev) => prev.filter((g) => g.id !== id))} />}
-      {!loading && tab === 'team' && <TeamStats teams={teams} />}
+      {!loading && tab === 'games' && (
+        <GamesRegistry
+          games={games.filter(matches)}
+          teams={teams}
+          divisions={divisions}
+          filtered={filter !== 'all'}
+          onDeleted={(id) => setGames((prev) => prev.filter((g) => g.id !== id))}
+        />
+      )}
+      {!loading && tab === 'team' && <TeamStats teams={teams} matches={matches} filterKey={filter} />}
     </AppScreen>
   );
 }
 
-function GamesRegistry({ games, teams, onDeleted }) {
+function GamesRegistry({ games, teams, divisions = {}, filtered = false, onDeleted }) {
   const { user, isAdmin } = useAuth();
   const [toDelete, setToDelete] = useState(null);
 
-  if (games.length === 0) return <p className="empty-state">No confirmed games yet.</p>;
+  if (games.length === 0) return <p className="empty-state">{filtered ? 'No confirmed games for this filter.' : 'No confirmed games yet.'}</p>;
 
   const canDelete = (g) => isAdmin || (user && g.ownerId === user.id);
   const nameFor = (g, side) => {
@@ -80,7 +115,11 @@ function GamesRegistry({ games, teams, onDeleted }) {
             scoreA={g.scoreA}
             scoreB={g.scoreB}
             caption={formatKickoff(g.kickoffAt)}
-          />
+          >
+            {divisions[g.divisionId]
+              ? <span className="league-tag">{divisions[g.divisionId].league} · {divisions[g.divisionId].label}</span>
+              : <span className="league-tag friendly">Friendly</span>}
+          </GameCard>
         );
         return canDelete(g) ? (
           <SwipeToDelete key={g.id} onDelete={() => setToDelete(g)}>{card}</SwipeToDelete>
@@ -92,7 +131,7 @@ function GamesRegistry({ games, teams, onDeleted }) {
       {toDelete && (
         <ConfirmDialog
           title="Delete This Game?"
-          message={`${nameFor(toDelete, 'A')} ${toDelete.scoreA} - ${toDelete.scoreB} ${nameFor(toDelete, 'B')}, ${formatKickoff(toDelete.kickoffAt)}. Its plays and stats are removed from every total, for good.`}
+          message={`${nameFor(toDelete, 'A')} ${toDelete.scoreA} - ${toDelete.scoreB} ${nameFor(toDelete, 'B')}, ${formatKickoff(toDelete.kickoffAt)}. ${isAdmin ? 'It moves to Recently Deleted, where you can restore it for 30 days.' : 'Its stats are removed from every total. Only the GM can restore it.'}`}
           confirmLabel="Delete"
           onConfirm={confirmDelete}
           onCancel={() => setToDelete(null)}
@@ -102,7 +141,7 @@ function GamesRegistry({ games, teams, onDeleted }) {
   );
 }
 
-function TeamStats({ teams }) {
+function TeamStats({ teams, matches = () => true, filterKey = 'all' }) {
   const [selectedTeamId, setSelectedTeamId] = useState('');
   const [rows, setRows] = useState(null);
   const [loadingTeam, setLoadingTeam] = useState(false);
@@ -115,7 +154,7 @@ function TeamStats({ teams }) {
     }
     setLoadingTeam(true);
     const allConfirmed = await listConfirmedGames();
-    const teamGames = allConfirmed.filter((g) => g.teamAId === teamId || g.teamBId === teamId);
+    const teamGames = allConfirmed.filter((g) => (g.teamAId === teamId || g.teamBId === teamId) && matches(g));
     const [plays, slots] = await Promise.all([
       listPlaysForGames(teamGames.map((g) => g.id)),
       listRosterSlots(teamId),
@@ -130,11 +169,16 @@ function TeamStats({ teams }) {
     setLoadingTeam(false);
   }
 
+  // Re-run the totals when the league filter changes.
+  useEffect(() => {
+    if (selectedTeamId) selectTeam(selectedTeamId);
+  }, [filterKey]);
+
   return (
     <>
       <select className="field" aria-label="Team" value={selectedTeamId} onChange={(e) => selectTeam(e.target.value)}>
         <option value="">Choose a team...</option>
-        {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+        {teams.filter((t) => !t.deletedAt).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
       </select>
 
       {loadingTeam && <p className="empty-state">Loading...</p>}

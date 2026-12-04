@@ -5,7 +5,8 @@ import TeamLogo from './TeamLogo.jsx';
 // [logo name]  score  [name logo], kickoff time under it, and optional
 // actions (Resume / Abandon, Confirm / Reject) passed as children.
 // Pass `to` to make the whole card a link.
-export default function GameCard({ nameA, nameB, logoA, logoB, scoreA, scoreB, caption, to, children }) {
+// scoreText replaces the score, for games that haven't been played ("vs").
+export default function GameCard({ nameA, nameB, logoA, logoB, scoreA, scoreB, scoreText, caption, to, children }) {
   const body = (
     <div className="game-card">
       <div className="game-card-row">
@@ -13,7 +14,7 @@ export default function GameCard({ nameA, nameB, logoA, logoB, scoreA, scoreB, c
           <TeamLogo name={nameA} logo={logoA} side="A" size={40} />
           <strong className="game-card-name">{nameA}</strong>
         </div>
-        <span className="game-card-score">{scoreA} - {scoreB}</span>
+        <span className="game-card-score">{scoreText ?? `${scoreA} - ${scoreB}`}</span>
         <div className="game-card-team game-card-team-b">
           <strong className="game-card-name">{nameB}</strong>
           <TeamLogo name={nameB} logo={logoB} side="B" size={40} />

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import HeroBack from '../components/HeroBack.jsx';
 import { listTeams, insertGame } from '../lib/dataStore.js';
 import { roundToQuarterHour, toLocalInputValue } from '../lib/kickoff.js';
@@ -34,6 +34,7 @@ export default function NewGame() {
     <div className="hero-screen">
       <HeroBack to="/home" label="Home" />
       <h1 className="hero-title">New Game</h1>
+      <p className="hero-tagline" style={{ marginTop: 12 }}>Friendly</p>
 
       <div className="hero-body">
         <label htmlFor="team-a" className="hero-label">Local</label>
@@ -63,6 +64,7 @@ export default function NewGame() {
           {starting ? 'Starting...' : 'Start Game'}
         </button>
         <p className="hero-note">Team names can still be edited once you're in the live game hub.</p>
+        <Link to="/games/today" className="hero-link">League game? Start it from the schedule</Link>
       </div>
     </div>
   );

@@ -15,6 +15,11 @@ import PendingReviews from './screens/PendingReviews.jsx';
 import GuestGame from './screens/GuestGame.jsx';
 import Watch from './screens/Watch.jsx';
 import ForgotPassword from './screens/ForgotPassword.jsx';
+import RecentlyDeleted from './screens/RecentlyDeleted.jsx';
+import Leagues from './screens/Leagues.jsx';
+import Division from './screens/Division.jsx';
+import TodaysGames from './screens/TodaysGames.jsx';
+import LiveNow from './screens/LiveNow.jsx';
 import './styles/tokens.css';
 
 // HashRouter is used so this can be hosted as a plain static build (no
@@ -40,6 +45,11 @@ export default function App() {
           <Route path="/stats" element={<ProtectedRoute><Stats /></ProtectedRoute>} />
           <Route path="/games/active" element={<ProtectedRoute><ActiveGames /></ProtectedRoute>} />
           <Route path="/games/pending" element={<ProtectedRoute><PendingReviews /></ProtectedRoute>} />
+          <Route path="/games/today" element={<ProtectedRoute><TodaysGames /></ProtectedRoute>} />
+          <Route path="/live" element={<ProtectedRoute><LiveNow /></ProtectedRoute>} />
+          <Route path="/leagues" element={<ProtectedRoute><Leagues /></ProtectedRoute>} />
+          <Route path="/divisions/:divisionId" element={<ProtectedRoute><Division /></ProtectedRoute>} />
+          <Route path="/deleted" element={<ProtectedRoute><RecentlyDeleted /></ProtectedRoute>} />
         </Routes>
       </HashRouter>
     </AuthProvider>

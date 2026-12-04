@@ -5,7 +5,7 @@ import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import AppScreen from '../components/AppScreen.jsx';
 import ScoreBox from '../components/ScoreBox.jsx';
 import { formatKickoff } from '../lib/kickoff.js';
-import { getGame, listPlays, listTeams, listRosterSlots, enableGameSharing, disableGameSharing, deleteGame } from '../lib/dataStore.js';
+import { getGame, listPlays, listTeams, listRosterSlots, enableGameSharing, disableGameSharing, deleteGame, listLeagueTree, divisionIndex } from '../lib/dataStore.js';
 import { HeaderAction } from '../components/GameHeader.jsx';
 import ShareDialog from '../components/ShareDialog.jsx';
 import { tallyGame } from '../lib/statsHelpers.js';
@@ -23,12 +23,18 @@ export default function Summary() {
   const [loading, setLoading] = useState(true);
   const [showShare, setShowShare] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
+  const [division, setDivision] = useState(null);
   const { user, isAdmin } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
+    if (!game?.divisionId) return;
+    listLeagueTree().then((tree) => setDivision(divisionIndex(tree)[game.divisionId] || null)).catch(() => {});
+  }, [game?.divisionId]);
+
+  useEffect(() => {
     (async () => {
-      const [foundGame, foundPlays, teams] = await Promise.all([getGame(gameId), listPlays(gameId), listTeams()]);
+      const [foundGame, foundPlays, teams] = await Promise.all([getGame(gameId), listPlays(gameId), listTeams({ includeDeleted: true })]);
       const foundTeamA = teams.find((t) => t.id === foundGame.teamAId) || null;
       const foundTeamB = teams.find((t) => t.id === foundGame.teamBId) || null;
 
@@ -101,6 +107,9 @@ export default function Summary() {
     >
       <ScoreBox nameA={nameA} nameB={nameB} scoreA={game.scoreA} scoreB={game.scoreB} logoA={teamA?.logo} logoB={teamB?.logo}>
         <span>{formatKickoff(game.kickoffAt)}</span>
+        {division
+          ? <span className="league-tag">{division.league} · {division.label} · {division.season}</span>
+          : <span className="league-tag friendly">Friendly</span>}
         <span className={`chip ${status.chip}`}>{status.label}</span>
       </ScoreBox>
 
@@ -131,7 +140,7 @@ export default function Summary() {
       {showDelete && (
         <ConfirmDialog
           title="Delete This Game?"
-          message="Its plays and stats are removed from every total, for good."
+          message={isAdmin ? 'It moves to Recently Deleted, where you can restore it for 30 days.' : 'Its stats are removed from every total. Only the GM can restore it.'}
           confirmLabel="Delete"
           onConfirm={handleDelete}
           onCancel={() => setShowDelete(false)}
