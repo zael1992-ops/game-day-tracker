@@ -18,6 +18,9 @@
   --amber-ink: #734d00;
   --glass: rgba(26, 26, 26, 0.6);
 
+  /* Photo behind the hero screens. Other sports override it below. */
+  --hero-photo: url("/grass-bg.jpg");
+
   --team-a: var(--green);
   --team-a-ink: var(--green-ink);
   --team-b: var(--red);
@@ -43,6 +46,12 @@
   --color-bg: var(--bg);
   --color-team-a: var(--team-a);
   --color-team-b: var(--team-b);
+}
+
+/* Placeholder sand until there's a photo. Put it in public/ and swap this
+   for url("/sand-bg.jpg"). */
+:root[data-sport="beach_volleyball"] {
+  --hero-photo: linear-gradient(160deg, #e8c98f, #b98a4a);
 }
 
 * {
@@ -125,7 +134,7 @@ a {
   min-height: 100dvh;
   background:
     linear-gradient(180deg, rgba(10, 26, 18, 0.62) 0%, rgba(10, 26, 18, 0.55) 50%, rgba(10, 26, 18, 0.82) 100%),
-    url("/grass-bg.jpg") center / cover no-repeat,
+    var(--hero-photo) center / cover no-repeat,
     #0a1a12;
   color: #fff;
   display: flex;
@@ -1633,4 +1642,221 @@ select.field {
   font-family: var(--font-display);
   font-weight: 400;
   font-size: 20px;
+}
+
+/* Sport picker, and the sport pill on Home */
+.sport-list {
+  margin-top: 40px;
+}
+
+.sport-card {
+  min-height: 150px;
+  width: 100%;
+  border: 2px solid var(--cream);
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #fff;
+}
+
+.sport-card-flag_football {
+  background: linear-gradient(rgba(10, 26, 18, 0.72), rgba(10, 26, 18, 0.72)), url("/grass-bg.jpg") center / cover;
+}
+
+.sport-card-beach_volleyball {
+  background: linear-gradient(rgba(40, 26, 8, 0.5), rgba(40, 26, 8, 0.65)), linear-gradient(160deg, #e8c98f, #b98a4a);
+}
+
+.sport-card.is-current {
+  border-color: var(--green);
+}
+
+.sport-card:disabled {
+  opacity: 1;
+  border-style: dashed;
+}
+
+.sport-card-name {
+  font-family: var(--font-display);
+  font-size: 24px;
+  line-height: 1.1;
+}
+
+.sport-card-note {
+  font-size: 14px;
+  font-weight: 700;
+  background: var(--glass);
+  border-radius: 999px;
+  padding: 4px 12px;
+}
+
+.sport-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-top: 20px;
+  padding: 0 20px;
+  border: 2px solid var(--green);
+  border-radius: 999px;
+  background: var(--glass);
+  color: #fff;
+  font-weight: 700;
+  font-size: 16px;
+  text-decoration: none;
+}
+
+.sport-pill-arrow {
+  width: 9px;
+  height: 9px;
+  border-right: 2.5px solid currentColor;
+  border-bottom: 2.5px solid currentColor;
+  transform: translateY(-3px) rotate(45deg);
+}
+
+/* Beach volleyball live hub */
+.tracker-btn:disabled {
+  opacity: 0.4;
+  box-shadow: none;
+}
+
+.tracker-btn-small {
+  font-size: 17px;
+  line-height: 1.15;
+}
+
+.volley-band {
+  margin: 0 -16px;
+  background: #fff;
+  box-shadow: var(--shadow);
+}
+
+.volley-band-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 64px;
+  align-items: center;
+  padding: 10px 16px 6px;
+  min-height: 104px;
+}
+
+.volley-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.volley-serving {
+  min-height: 18px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.volley-score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.15;
+}
+
+.volley-set {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.volley-note {
+  height: 84px;
+  padding: 6px 16px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 15px;
+  text-align: center;
+  color: var(--text);
+}
+
+.volley-note.is-alert {
+  background: var(--orange);
+  color: var(--ink);
+  font-size: 22px;
+}
+
+.volley-note.is-done {
+  background: #dcf7ea;
+  color: var(--green-ink);
+  font-size: 17px;
+}
+
+.volley-serve {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+}
+
+.volley-serve .btn {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.volley-change {
+  margin-left: 10px;
+  font-size: 14px;
+  padding: 8px 0;
+}
+
+.player-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.player-btn {
+  min-height: 72px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--bg);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: var(--ink);
+  min-width: 0;
+}
+
+.player-btn:active {
+  background: var(--line);
+}
+
+.player-btn-num {
+  font-family: var(--font-display);
+  font-size: 24px;
+}
+
+.player-btn-name {
+  font-size: 14px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.set-line {
+  color: var(--ink);
+  font-size: 15px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }

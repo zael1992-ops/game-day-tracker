@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AppScreen from '../components/AppScreen.jsx';
+import SportTag from '../components/SportTag.jsx';
 import GameCard from '../components/GameCard.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import { useAuth } from '../lib/AuthContext.jsx';
+import { gameScore } from '../lib/scoring.js';
+import { startWord } from '../lib/sports.js';
 import { formatKickoff } from '../lib/kickoff.js';
 import {
   listActiveGames, listTeams, listPlaysForGames, lastPlayTimes, listLeagueTree, divisionIndex,
@@ -34,10 +37,7 @@ export default function LiveNow() {
       const ids = g.map((x) => x.id);
       const [plays, last] = await Promise.all([listPlaysForGames(ids), lastPlayTimes(ids)]);
       const sc = {};
-      for (const p of plays) {
-        sc[p.gameId] ||= { A: 0, B: 0 };
-        sc[p.gameId][p.side] += p.points;
-      }
+      for (const game of g) sc[game.id] = gameScore(game, plays.filter((p) => p.gameId === game.id));
       setGames(g);
       setTeams(t);
       setScores(sc);
@@ -78,7 +78,7 @@ export default function LiveNow() {
     const ref = new Date(last || g.kickoffAt).getTime();
     const mins = Math.max(0, Math.round((Date.now() - ref) / 60000));
     const ago = mins < 60 ? `${mins} min ago` : `${Math.floor(mins / 60)} h ${mins % 60} min ago`;
-    return { stale: Date.now() - ref > STALE_MS, text: last ? `Last play ${ago}` : `No plays yet, kickoff ${ago}` };
+    return { stale: Date.now() - ref > STALE_MS, text: last ? `Last play ${ago}` : `No plays yet, ${startWord(g.sport).toLowerCase()} ${ago}` };
   }
 
   async function doConfirm() {
@@ -88,7 +88,7 @@ export default function LiveNow() {
     try {
       if (kind === 'end') {
         const s = scores[game.id] || { A: 0, B: 0 };
-        await updateGameStatus(game.id, 'pending_confirmation', s.A, s.B);
+        await updateGameStatus(game.id, 'pending_confirmation', s.A, s.B, s.setScores);
       } else {
         await abandonGame(game.id);
       }
@@ -118,8 +118,10 @@ export default function LiveNow() {
                 nameB={name(g, 'B')}
                 scoreA={s.A}
                 scoreB={s.B}
-                caption={`Kickoff ${formatKickoff(g.kickoffAt)}`}
+                caption={`${startWord(g.sport)} ${formatKickoff(g.kickoffAt)}`}
               >
+                {s.detail && <strong className="set-line">{s.detail}</strong>}
+                <SportTag sport={g.sport} />
                 <span className={a.stale ? 'stale-note' : 'muted small'} style={{ textAlign: 'center' }}>
                   {a.stale ? `Probably not ended. ${a.text}.` : a.text}
                 </span>

@@ -8,8 +8,8 @@ import { formatKickoff } from '../lib/kickoff.js';
 import { getGame, listPlays, listTeams, listRosterSlots, enableGameSharing, disableGameSharing, deleteGame, listLeagueTree, divisionIndex } from '../lib/dataStore.js';
 import { HeaderAction } from '../components/GameHeader.jsx';
 import ShareDialog from '../components/ShareDialog.jsx';
-import { tallyGame } from '../lib/statsHelpers.js';
-import PlayByPlay from '../components/PlayByPlay.jsx';
+import { finalDetail, gameRows } from '../lib/scoring.js';
+import GamePlays from '../components/GamePlays.jsx';
 import GameStats from '../components/GameStats.jsx';
 
 export default function Summary() {
@@ -66,8 +66,8 @@ export default function Summary() {
   const nameA = teamA?.name || game.teamAName || 'Team 1';
   const nameB = teamB?.name || game.teamBName || 'Team 2';
 
-  const tallyA = tallyGame(plays.filter((p) => p.side === 'A')).sort((a, b) => b.points - a.points);
-  const tallyB = tallyGame(plays.filter((p) => p.side === 'B')).sort((a, b) => b.points - a.points);
+  const tallyA = gameRows(game.sport, plays, 'A');
+  const tallyB = gameRows(game.sport, plays, 'B');
 
   const status = STATUS[game.status] || { label: game.status, chip: 'chip-dark' };
   // Rejected and abandoned games can't be viewed through a link.
@@ -106,6 +106,7 @@ export default function Summary() {
       ) : null}
     >
       <ScoreBox nameA={nameA} nameB={nameB} scoreA={game.scoreA} scoreB={game.scoreB} logoA={teamA?.logo} logoB={teamB?.logo}>
+        {finalDetail(game) && <strong className="set-line">{finalDetail(game)}</strong>}
         <span>{formatKickoff(game.kickoffAt)}</span>
         {division
           ? <span className="league-tag">{division.league} · {division.label} · {division.season}</span>
@@ -123,10 +124,10 @@ export default function Summary() {
       )}
 
       <h2 className="section-title">Stat Sheet</h2>
-      <GameStats nameA={nameA} nameB={nameB} rowsA={tallyA} rowsB={tallyB} namesA={namesA} namesB={namesB} />
+      <GameStats sport={game.sport} nameA={nameA} nameB={nameB} rowsA={tallyA} rowsB={tallyB} namesA={namesA} namesB={namesB} />
 
       <h2 className="section-title">Play by Play</h2>
-      <PlayByPlay plays={plays} readOnly namesA={namesA} namesB={namesB} teamAName={nameA} teamBName={nameB} />
+      <GamePlays sport={game.sport} format={game.format} plays={plays} namesA={namesA} namesB={namesB} teamAName={nameA} teamBName={nameB} />
 
       <Link to="/stats" className="btn btn-primary">View Statistics</Link>
       <Link to="/home" className="btn btn-secondary">Back to Home</Link>

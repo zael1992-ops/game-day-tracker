@@ -3,10 +3,12 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/AuthContext.jsx';
 import { listActiveGames, listMyPendingGames, listFixturesBetween } from '../lib/dataStore.js';
 import { addDays, parseDateStr, toDateStr } from '../lib/dates.js';
+import { useSport } from '../lib/SportContext.jsx';
 import InstallButton from '../components/InstallButton.jsx';
 
 export default function Home() {
   const { logOut, user, isAdmin } = useAuth();
+  const { sportId, sport } = useSport();
   const navigate = useNavigate();
   const [activeCount, setActiveCount] = useState(0);
   const [liveCount, setLiveCount] = useState(0);
@@ -16,17 +18,18 @@ export default function Home() {
   useEffect(() => {
     if (!user) return;
     // The GM can see everyone's games; "in progress" here means the ones
-    // you're tracking. Everyone's live games are under Live now.
+    // you're tracking, in any sport, so switching sport never hides one.
+    // Everyone's live games are under Live now.
     listActiveGames().then((g) => {
       setActiveCount(g.filter((x) => x.ownerId === user.id).length);
       setLiveCount(g.length);
     }).catch(() => {});
     listMyPendingGames().then((g) => setPendingCount(g.length)).catch(() => {});
     const today = toDateStr(new Date());
-    listFixturesBetween(parseDateStr(today), parseDateStr(addDays(today, 1)))
+    listFixturesBetween(parseDateStr(today), parseDateStr(addDays(today, 1)), { sport: sportId })
       .then((f) => setTodayCount(f.filter((x) => !x.gameId && x.status === 'scheduled').length))
       .catch(() => {});
-  }, [user]);
+  }, [user, sportId]);
 
   async function handleLogOut() {
     await logOut();
@@ -39,6 +42,9 @@ export default function Home() {
     <div className="hero-screen">
       <h1 className="hero-title">Game Day</h1>
       <p className="hero-tagline">Game Tracking App<br />Built just for you</p>
+      <Link to="/sport" className="sport-pill" aria-label={`Sport: ${sport.name}. Tap to change.`}>
+        {sport.name}<span aria-hidden="true" className="sport-pill-arrow" />
+      </Link>
 
       <div className="hero-body hero-body-bottom">
         {isAdmin && (

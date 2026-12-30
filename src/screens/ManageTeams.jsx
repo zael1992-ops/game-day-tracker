@@ -18,10 +18,12 @@ import {
   rejectGame,
 } from '../lib/dataStore.js';
 import { parseRosterPaste } from '../lib/rosterImport.js';
+import { useSport } from '../lib/SportContext.jsx';
 import { useAuth } from '../lib/AuthContext.jsx';
 
 export default function ManageTeams() {
   const { user, isAdmin } = useAuth();
+  const { sportId } = useSport();
   const [teams, setTeams] = useState([]);
   const [loading, setLoading] = useState(true);
   const [newTeamName, setNewTeamName] = useState('');
@@ -47,11 +49,11 @@ export default function ManageTeams() {
 
   useEffect(() => {
     refreshTeams();
-  }, []);
+  }, [sportId]);
 
   async function refreshTeams() {
     setLoading(true);
-    setTeams(await listTeams());
+    setTeams(await listTeams({ sport: sportId }));
     setLoading(false);
   }
 
@@ -86,7 +88,7 @@ export default function ManageTeams() {
       setTeamNameError(`A team named "${trimmed}" already exists`);
       return;
     }
-    const team = await insertTeam(trimmed);
+    const team = await insertTeam(trimmed, sportId);
     setTeams([...teams, team]);
     setNewTeamName('');
     setTeamNameError('');

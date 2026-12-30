@@ -8,14 +8,46 @@
 // happens.
 
 import { supabase } from './supabaseClient.js';
+import { DEFAULT_SPORT } from './sports.js';
+
+// Rows from before supabase/sports.sql has been run count as football.
+const sportOf = (row) => row.sport ?? DEFAULT_SPORT;
+
+// Football is the database default, so it's left out of inserts. That way
+// football keeps working even if the app goes live before sports.sql runs.
+const sportColumn = (sport) => (sport && sport !== DEFAULT_SPORT ? { sport } : {});
+
+// Supabase returns at most 1,000 rows per request and doesn't say when it
+// stopped there. Volleyball saves every rally, so reading the plays of a
+// dozen matches would silently lose some. This reads page after page, and
+// splits long id lists so the request address doesn't get too long.
+const PAGE = 1000;
+const IDS_PER_REQUEST = 100;
+async function fetchAllByIds(ids, buildQuery) {
+  const rows = [];
+  for (let i = 0; i < ids.length; i += IDS_PER_REQUEST) {
+    const chunk = ids.slice(i, i + IDS_PER_REQUEST);
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await buildQuery(chunk).order('id').range(from, from + PAGE - 1);
+      if (error) throw error;
+      rows.push(...data);
+      if (data.length < PAGE) break;
+    }
+  }
+  return rows;
+}
+
+// Lists take an optional sport id. Leave it out to get every sport.
+const bySport = (sport) => (item) => !sport || item.sport === sport;
 
 function fromTeamRow(r) {
-  return { id: r.id, name: r.name, color: r.color, logo: r.logo, ownerId: r.owner_id, deletedAt: r.deleted_at ?? null, deletedBy: r.deleted_by ?? null };
+  return { id: r.id, name: r.name, color: r.color, logo: r.logo, sport: sportOf(r), ownerId: r.owner_id, deletedAt: r.deleted_at ?? null, deletedBy: r.deleted_by ?? null };
 }
 
 function fromGameRow(r) {
   return {
     id: r.id,
+    sport: sportOf(r),
     teamAId: r.team_a_id,
     teamBId: r.team_b_id,
     teamAName: r.team_a_name,
@@ -23,6 +55,9 @@ function fromGameRow(r) {
     scoreA: r.score_a,
     scoreB: r.score_b,
     status: r.status,
+    format: r.format ?? null,
+    teamSize: r.team_size ?? null,
+    setScores: r.set_scores ?? null,
     shareToken: r.share_token,
     ownerId: r.owner_id,
     deletedAt: r.deleted_at ?? null,
@@ -63,16 +98,16 @@ function fromPersonRow(r) {
 // Teams in Recently Deleted are left out. Screens that only need a
 // team's name for an old game pass includeDeleted, so past games keep
 // showing the right name while a team is in Recently Deleted.
-export async function listTeams({ includeDeleted = false } = {}) {
+export async function listTeams({ includeDeleted = false, sport } = {}) {
   let query = supabase.from('teams').select('*').order('created_at');
   if (!includeDeleted) query = query.is('deleted_at', null);
   const { data, error } = await query;
   if (error) throw error;
-  return data.map(fromTeamRow);
+  return data.map(fromTeamRow).filter(bySport(sport));
 }
 
-export async function insertTeam(name) {
-  const { data, error } = await supabase.from('teams').insert({ name }).select().single();
+export async function insertTeam(name, sport) {
+  const { data, error } = await supabase.from('teams').insert({ name, ...sportColumn(sport) }).select().single();
   if (error) throw error;
   return fromTeamRow(data);
 }
@@ -166,11 +201,13 @@ export async function getGame(gameId) {
   return fromGameRow(data);
 }
 
-export async function insertGame({ teamAId, teamBId, teamAName, teamBName, kickoffAt, fixtureId = null, divisionId = null }) {
-  const row = { team_a_id: teamAId, team_b_id: teamBId, team_a_name: teamAName, team_b_name: teamBName };
+export async function insertGame({ teamAId, teamBId, teamAName, teamBName, kickoffAt, fixtureId = null, divisionId = null, sport, format, teamSize }) {
+  const row = { team_a_id: teamAId, team_b_id: teamBId, team_a_name: teamAName, team_b_name: teamBName, ...sportColumn(sport) };
   if (kickoffAt) row.kickoff_at = kickoffAt;
   if (fixtureId) row.fixture_id = fixtureId;
   if (divisionId) row.division_id = divisionId;
+  if (format) row.format = format;
+  if (teamSize) row.team_size = teamSize;
   const { data, error } = await supabase
     .from('games')
     .insert(row)
@@ -180,8 +217,16 @@ export async function insertGame({ teamAId, teamBId, teamAName, teamBName, kicko
   return fromGameRow(data);
 }
 
-export async function updateGameStatus(gameId, status, scoreA, scoreB) {
-  const { error } = await supabase.from('games').update({ status, score_a: scoreA, score_b: scoreB }).eq('id', gameId);
+export async function updateGameStatus(gameId, status, scoreA, scoreB, setScores = null) {
+  const row = { status, score_a: scoreA, score_b: scoreB };
+  if (setScores) row.set_scores = setScores;
+  const { error } = await supabase.from('games').update(row).eq('id', gameId);
+  if (error) throw error;
+}
+
+// Volleyball only, and only offered before the first point.
+export async function updateGameFormat(gameId, format, teamSize) {
+  const { error } = await supabase.from('games').update({ format, team_size: teamSize }).eq('id', gameId);
   if (error) throw error;
 }
 
@@ -331,10 +376,10 @@ export async function abandonGame(gameId) {
   if (error) throw error;
 }
 
-export async function listConfirmedGames() {
+export async function listConfirmedGames({ sport } = {}) {
   const { data, error } = await supabase.from('games').select('*').eq('status', 'confirmed').is('deleted_at', null).order('kickoff_at', { ascending: false });
   if (error) throw error;
-  return data.map(fromGameRow);
+  return data.map(fromGameRow).filter(bySport(sport));
 }
 
 // --- Plays -------------------------------------------------------------
@@ -345,20 +390,8 @@ export async function listPlays(gameId) {
 }
 
 export async function listPlaysForGames(gameIds) {
-  if (gameIds.length === 0) return [];
-  const { data, error } = await supabase.from('plays').select('*').in('game_id', gameIds).eq('is_undone', false);
-  if (error) throw error;
-  return data.map(fromPlayRow);
-}
-
-export async function listConfirmedPlays() {
-  const { data: confirmedGames, error: gamesError } = await supabase.from('games').select('id').eq('status', 'confirmed').is('deleted_at', null);
-  if (gamesError) throw gamesError;
-  const ids = confirmedGames.map((g) => g.id);
-  if (ids.length === 0) return [];
-  const { data, error } = await supabase.from('plays').select('*').in('game_id', ids).eq('is_undone', false);
-  if (error) throw error;
-  return data.map(fromPlayRow);
+  const rows = await fetchAllByIds(gameIds, (ids) => supabase.from('plays').select('*').in('game_id', ids).eq('is_undone', false));
+  return rows.map(fromPlayRow);
 }
 
 export async function insertPlay({ gameId, side, type, subType = null, primaryNumber, secondaryNumber = null, points = 0 }) {
@@ -397,7 +430,7 @@ export function divisionLabel(d) {
   return d ? `${WEEKDAYS[d.weekday]} ${d.category} ${d.level}` : '';
 }
 
-const fromLeagueRow = (r) => ({ id: r.id, name: r.name });
+const fromLeagueRow = (r) => ({ id: r.id, name: r.name, sport: sportOf(r) });
 const fromSeasonRow = (r) => ({ id: r.id, leagueId: r.league_id, name: r.name, year: r.year });
 const fromDivisionRow = (r) => ({
   id: r.id, seasonId: r.season_id, weekday: r.weekday, category: r.category, level: r.level,
@@ -412,7 +445,7 @@ const fromFixtureRow = (r) => ({
 
 // Leagues with their seasons and divisions, in one go, for setup screens,
 // filters and labels.
-export async function listLeagueTree() {
+export async function listLeagueTree({ sport } = {}) {
   const [l, s, d] = await Promise.all([
     supabase.from('leagues').select('*').order('name'),
     supabase.from('seasons').select('*').order('year', { ascending: false }).order('created_at', { ascending: false }),
@@ -421,20 +454,20 @@ export async function listLeagueTree() {
   for (const res of [l, s, d]) if (res.error) throw res.error;
   const divisions = d.data.map(fromDivisionRow);
   const seasons = s.data.map(fromSeasonRow).map((x) => ({ ...x, divisions: divisions.filter((y) => y.seasonId === x.id) }));
-  return l.data.map(fromLeagueRow).map((x) => ({ ...x, seasons: seasons.filter((y) => y.leagueId === x.id) }));
+  return l.data.map(fromLeagueRow).filter(bySport(sport)).map((x) => ({ ...x, seasons: seasons.filter((y) => y.leagueId === x.id) }));
 }
 
 // Flat lookup: divisionId -> { label, league, season }
 export function divisionIndex(tree) {
   const idx = {};
   for (const l of tree) for (const s of l.seasons) for (const d of s.divisions) {
-    idx[d.id] = { ...d, label: divisionLabel(d), league: l.name, season: `${s.name} ${s.year}`, seasonId: s.id, leagueId: l.id };
+    idx[d.id] = { ...d, label: divisionLabel(d), league: l.name, sport: l.sport, season: `${s.name} ${s.year}`, seasonId: s.id, leagueId: l.id };
   }
   return idx;
 }
 
-export async function insertLeague(name) {
-  const { data, error } = await supabase.from('leagues').insert({ name: name.trim() }).select().single();
+export async function insertLeague(name, sport) {
+  const { data, error } = await supabase.from('leagues').insert({ name: name.trim(), ...sportColumn(sport) }).select().single();
   if (error) throw error;
   return fromLeagueRow(data);
 }
@@ -536,17 +569,21 @@ export async function deleteFixture(id) {
   if (error) throw error;
 }
 
-// Fixtures between two moments, with each one's game (if started).
-export async function listFixturesBetween(from, to) {
+// Fixtures between two moments, with each one's game (if started). A
+// fixture's sport comes from the league its division belongs to.
+export async function listFixturesBetween(from, to, { sport } = {}) {
   const { data, error } = await supabase.rpc('list_fixtures_between', { p_from: from.toISOString(), p_to: to.toISOString() });
   if (error) throw error;
+  if (data.length === 0) return [];
+  const divisions = divisionIndex(await listLeagueTree());
   return data.map((r) => ({
+    sport: divisions[r.division_id]?.sport ?? DEFAULT_SPORT,
     id: r.id, divisionId: r.division_id, week: r.week, stage: r.stage || 'regular', kickoffAt: r.kickoff_at, field: r.field || '', status: r.status,
     teamAId: r.team_a_id, teamBId: r.team_b_id, teamAName: r.team_a_name, teamBName: r.team_b_name,
     teamALogo: r.team_a_logo, teamBLogo: r.team_b_logo,
     divisionLabel: r.division_label, leagueName: r.league_name, seasonLabel: r.season_label,
     gameId: r.game_id, gameStatus: r.game_status, gameScoreA: r.game_score_a, gameScoreB: r.game_score_b,
-  }));
+  })).filter(bySport(sport));
 }
 
 // Starts the game for a fixture. If someone already started it, the
@@ -555,7 +592,7 @@ export async function startFixtureGame(f) {
   try {
     return await insertGame({
       teamAId: f.teamAId, teamBId: f.teamBId, teamAName: f.teamAName, teamBName: f.teamBName,
-      kickoffAt: f.kickoffAt, fixtureId: f.id, divisionId: f.divisionId,
+      kickoffAt: f.kickoffAt, fixtureId: f.id, divisionId: f.divisionId, sport: f.sport,
     });
   } catch (err) {
     if (err.code === '23505') throw new Error('Someone already started tracking this game.');
@@ -565,9 +602,7 @@ export async function startFixtureGame(f) {
 
 // Last logged play per game, for the GM's Live now screen.
 export async function lastPlayTimes(gameIds) {
-  if (gameIds.length === 0) return {};
-  const { data, error } = await supabase.from('plays').select('game_id, created_at').in('game_id', gameIds);
-  if (error) throw error;
+  const data = await fetchAllByIds(gameIds, (ids) => supabase.from('plays').select('id, game_id, created_at').in('game_id', ids));
   const out = {};
   for (const r of data) if (!out[r.game_id] || r.created_at > out[r.game_id]) out[r.game_id] = r.created_at;
   return out;
