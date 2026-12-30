@@ -1,19 +1,10 @@
 import { useState } from 'react';
+import { statColumns } from '../lib/scoring.js';
 
 // Player stats table, used on Statistics (a team's totals across all its
 // games) and on a single game's stats (Game summary, Watch page, guest
-// game). Short headers so all seven columns fit on a phone next to the
+// game). Short headers so every column fits on a phone next to the
 // player; the legend underneath spells them out. Tap a header to sort.
-export const STAT_COLUMNS = [
-  { key: 'points', label: 'PTS', full: 'Points' },
-  { key: 'td', label: 'TD', full: 'Touchdowns' },
-  { key: 'passTD', label: 'PTD', full: 'Pass TDs thrown' },
-  { key: 'ints', label: 'INT', full: 'Interceptions' },
-  { key: 'sacks', label: 'SCK', full: 'Sacks' },
-  { key: 'safeties', label: 'SAF', full: 'Safeties' },
-  { key: 'conversions', label: 'CNV', full: 'Conversions' },
-];
-
 // "Emiliano Santiago Hernandez" -> "Emiliano H." so the name column stays
 // narrow. The full name is still there for screen readers.
 export function shortName(name) {
@@ -23,10 +14,11 @@ export function shortName(name) {
   return `${parts[0]} ${parts[parts.length - 1][0]}.`;
 }
 
-// rows: [{ number, name?, points, td, passTD, ints, sacks, safeties, conversions }]
-export default function StatTable({ rows, emptyText = 'No stats logged.' }) {
+// rows: [{ number, name?, points, ...one value per statColumns(sport) key }]
+export default function StatTable({ sport, rows, emptyText = 'No stats logged.' }) {
   const [sortKey, setSortKey] = useState('points');
   const [sortDir, setSortDir] = useState('desc');
+  const columns = statColumns(sport);
 
   function sortBy(key) {
     if (key === sortKey) {
@@ -52,7 +44,7 @@ export default function StatTable({ rows, emptyText = 'No stats logged.' }) {
           <thead>
             <tr>
               <th className="col-player">Player</th>
-              {STAT_COLUMNS.map((col) => (
+              {columns.map((col) => (
                 <th
                   key={col.key}
                   className={sortKey === col.key ? 'is-sorted' : undefined}
@@ -72,7 +64,7 @@ export default function StatTable({ rows, emptyText = 'No stats logged.' }) {
                   <span className="player-num">#{r.number}</span>
                   {r.name && <span className="player-name" title={r.name} aria-label={r.name}>{shortName(r.name)}</span>}
                 </td>
-                {STAT_COLUMNS.map((col) => (
+                {columns.map((col) => (
                   <td key={col.key} style={col.key === 'points' ? { fontWeight: 700 } : undefined}>{r[col.key] || 0}</td>
                 ))}
               </tr>
@@ -81,7 +73,7 @@ export default function StatTable({ rows, emptyText = 'No stats logged.' }) {
         </table>
       </div>
       <p className="stat-legend">
-        {STAT_COLUMNS.map((c) => `${c.label} ${c.full}`).join(' · ')}. Tap a column to sort.
+        {columns.map((c) => `${c.label} ${c.full}`).join(' · ')}. Tap a column to sort.
       </p>
     </>
   );

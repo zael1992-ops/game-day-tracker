@@ -5,6 +5,8 @@ import { listActiveGames, listTeams, listPlaysForGames, abandonGame } from '../l
 import { useAuth } from '../lib/AuthContext.jsx';
 import SportTag from '../components/SportTag.jsx';
 import GameCard from '../components/GameCard.jsx';
+import { gameScore } from '../lib/scoring.js';
+import { startWord } from '../lib/sports.js';
 import { formatKickoff } from '../lib/kickoff.js';
 
 export default function ActiveGames() {
@@ -24,10 +26,7 @@ export default function ActiveGames() {
       // still in progress the current score comes from their plays.
       const plays = await listPlaysForGames(g.map((game) => game.id));
       const totals = {};
-      for (const p of plays) {
-        totals[p.gameId] = totals[p.gameId] || { A: 0, B: 0 };
-        totals[p.gameId][p.side] += p.points;
-      }
+      for (const game of g) totals[game.id] = gameScore(game, plays.filter((p) => p.gameId === game.id));
       setGames(g);
       setTeams(t);
       setScores(totals);
@@ -57,8 +56,9 @@ export default function ActiveGames() {
             logoB={teamB?.logo}
             scoreA={scores[g.id]?.A ?? 0}
             scoreB={scores[g.id]?.B ?? 0}
-            caption={`Kickoff ${formatKickoff(g.kickoffAt)}`}
+            caption={`${startWord(g.sport)} ${formatKickoff(g.kickoffAt)}`}
           >
+            {scores[g.id]?.detail && <strong className="set-line">{scores[g.id].detail}</strong>}
             <SportTag sport={g.sport} />
             <div className="btn-row">
               <button type="button" className="btn btn-primary btn-sm" onClick={() => navigate(`/game/${g.id}/live`)}>Resume</button>

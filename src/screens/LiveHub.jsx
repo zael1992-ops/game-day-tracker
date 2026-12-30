@@ -9,6 +9,7 @@ import {
   undoPlay as undoPlayRemote,
   updateGameStatus,
   updateGameTeamName,
+  updateGameFormat,
   enableGameSharing,
   disableGameSharing,
 } from '../lib/dataStore.js';
@@ -21,6 +22,8 @@ import TeamPanel from '../components/TeamPanel.jsx';
 import TdChooser from '../components/TdChooser.jsx';
 import GameHeader, { HeaderAction, BackButton } from '../components/GameHeader.jsx';
 import ScoreBox from '../components/ScoreBox.jsx';
+import VolleyTracker from '../components/VolleyTracker.jsx';
+import { gameScore, VOLLEYBALL } from '../lib/scoring.js';
 
 export default function LiveHub() {
   const { gameId } = useParams();
@@ -30,8 +33,8 @@ export default function LiveHub() {
   const [teamA, setTeamA] = useState(null);
   const [teamB, setTeamB] = useState(null);
   const [plays, setPlays] = useState([]);
-  const [namesA, setNamesA] = useState({});
-  const [namesB, setNamesB] = useState({});
+  const [rosterA, setRosterA] = useState([]); // [{ number, name }]
+  const [rosterB, setRosterB] = useState([]);
   const [loading, setLoading] = useState(true);
   // { side, number } - set right after logging an interception, cleared
   // by any other play. Drives the conditional Pick-6 button.
@@ -56,22 +59,24 @@ export default function LiveHub() {
       setTeamB(foundTeamB);
       setLoading(false);
 
-      // Player names for the play by play cards (registered teams only).
-      const toNames = (slots) => Object.fromEntries(slots.filter((s) => s.personName).map((s) => [s.number, s.personName]));
-      if (foundTeamA) listRosterSlots(foundTeamA.id).then((slots) => setNamesA(toNames(slots))).catch(() => {});
-      if (foundTeamB) listRosterSlots(foundTeamB.id).then((slots) => setNamesB(toNames(slots))).catch(() => {});
+      // Rosters, for player names and volleyball's player buttons
+      // (registered teams only).
+      const toRoster = (slots) => slots.map((s) => ({ number: s.number, name: s.personName }));
+      if (foundTeamA) listRosterSlots(foundTeamA.id).then((slots) => setRosterA(toRoster(slots))).catch(() => {});
+      if (foundTeamB) listRosterSlots(foundTeamB.id).then((slots) => setRosterB(toRoster(slots))).catch(() => {});
     })();
   }, [gameId]);
 
   const nameA = teamA?.name || game?.teamAName || 'Team 1';
   const nameB = teamB?.name || game?.teamBName || 'Team 2';
 
-  const scoreA = useMemo(() => sumSide(plays, 'A'), [plays]);
-  const scoreB = useMemo(() => sumSide(plays, 'B'), [plays]);
+  const namesA = useMemo(() => toNames(rosterA), [rosterA]);
+  const namesB = useMemo(() => toNames(rosterB), [rosterB]);
 
-  function sumSide(allPlays, side) {
-    return allPlays.filter((p) => !p.isUndone && p.side === side).reduce((s, p) => s + p.points, 0);
-  }
+  // The game's own sport, which may not be the one selected on Home.
+  const isVolleyball = game?.sport === VOLLEYBALL;
+  const score = useMemo(() => (game ? gameScore(game, plays) : { A: 0, B: 0 }), [game, plays]);
+  const { A: scoreA, B: scoreB } = score;
 
   async function addPlay(partial) {
     const play = await insertPlay({ gameId, ...partial });
@@ -135,7 +140,7 @@ export default function LiveHub() {
   }
 
   async function endGame() {
-    await updateGameStatus(gameId, 'pending_confirmation', scoreA, scoreB);
+    await updateGameStatus(gameId, 'pending_confirmation', scoreA, scoreB, score.setScores);
     setShowEndConfirm(false);
     navigate(`/game/${gameId}/summary`);
   }
@@ -154,6 +159,11 @@ export default function LiveHub() {
   async function stopSharing() {
     await disableGameSharing(gameId);
     setGame((prev) => ({ ...prev, shareToken: null }));
+  }
+
+  async function changeFormat(format, teamSize) {
+    await updateGameFormat(gameId, format, teamSize);
+    setGame((prev) => ({ ...prev, format, teamSize }));
   }
 
   function exitGame() {
@@ -192,34 +202,50 @@ export default function LiveHub() {
           </HeaderAction>
         }
       />
-      <main className="tracker-page">
-        <TeamPanel
-          side="A"
-          name={nameA}
-          logo={teamA?.logo}
-          label="Local"
-          onRename={teamA || game.teamAId ? null : () => setRenamingSide('A')}
-          {...panelHandlers('A')}
-        />
+      {isVolleyball ? (
+        <main className="tracker-page">
+          <VolleyTracker
+            plays={plays}
+            format={game.format}
+            teamSize={game.teamSize || undefined}
+            teamA={{ name: nameA, logo: teamA?.logo, roster: rosterA, onRename: teamA || game.teamAId ? null : () => setRenamingSide('A') }}
+            teamB={{ name: nameB, logo: teamB?.logo, roster: rosterB, onRename: teamB || game.teamBId ? null : () => setRenamingSide('B') }}
+            addPlay={addPlay}
+            undoPlay={handleUndo}
+            onChangeFormat={changeFormat}
+            onEnd={() => setShowEndConfirm(true)}
+          />
+        </main>
+      ) : (
+        <main className="tracker-page">
+          <TeamPanel
+            side="A"
+            name={nameA}
+            logo={teamA?.logo}
+            label="Local"
+            onRename={teamA || game.teamAId ? null : () => setRenamingSide('A')}
+            {...panelHandlers('A')}
+          />
 
-        <ScoreBox compact nameA={nameA} nameB={nameB} scoreA={scoreA} scoreB={scoreB} logoA={teamA?.logo} logoB={teamB?.logo} />
+          <ScoreBox compact nameA={nameA} nameB={nameB} scoreA={scoreA} scoreB={scoreB} logoA={teamA?.logo} logoB={teamB?.logo} />
 
-        <TeamPanel
-          side="B"
-          name={nameB}
-          logo={teamB?.logo}
-          label="Visitor"
-          onRename={teamB || game.teamBId ? null : () => setRenamingSide('B')}
-          {...panelHandlers('B')}
-        />
+          <TeamPanel
+            side="B"
+            name={nameB}
+            logo={teamB?.logo}
+            label="Visitor"
+            onRename={teamB || game.teamBId ? null : () => setRenamingSide('B')}
+            {...panelHandlers('B')}
+          />
 
-        <button type="button" className="btn btn-danger-solid" style={{ marginTop: 8 }} onClick={() => setShowEndConfirm(true)}>
-          End Game
-        </button>
+          <button type="button" className="btn btn-danger-solid" style={{ marginTop: 8 }} onClick={() => setShowEndConfirm(true)}>
+            End Game
+          </button>
 
-        <h2 className="section-title">Play by Play</h2>
-        <PlayByPlay plays={plays} onUndo={handleUndo} namesA={namesA} namesB={namesB} teamAName={nameA} teamBName={nameB} />
-      </main>
+          <h2 className="section-title">Play by Play</h2>
+          <PlayByPlay plays={plays} onUndo={handleUndo} namesA={namesA} namesB={namesB} teamAName={nameA} teamBName={nameB} />
+        </main>
+      )}
 
       {tdChoiceSide && (
         <TdChooser
@@ -284,6 +310,11 @@ export default function LiveHub() {
       )}
     </div>
   );
+}
+
+// jersey number -> player name
+function toNames(roster) {
+  return Object.fromEntries(roster.filter((p) => p.name).map((p) => [p.number, p.name]));
 }
 
 const MAX_TEAM_NAME = 30;

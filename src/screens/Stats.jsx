@@ -5,7 +5,7 @@ import { useSport } from '../lib/SportContext.jsx';
 import { useAuth } from '../lib/AuthContext.jsx';
 import SwipeToDelete from '../components/SwipeToDelete.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
-import { buildTeamTotals } from '../lib/statsHelpers.js';
+import { emptyRow, finalDetail, teamTotals } from '../lib/scoring.js';
 import GameCard from '../components/GameCard.jsx';
 import StatTable from '../components/StatTable.jsx';
 import { formatKickoff } from '../lib/kickoff.js';
@@ -70,7 +70,7 @@ export default function Stats() {
           onDeleted={(id) => setGames((prev) => prev.filter((g) => g.id !== id))}
         />
       )}
-      {!loading && tab === 'team' && <TeamStats teams={teams} matches={matches} filterKey={filter} />}
+      {!loading && tab === 'team' && <TeamStats sport={sportId} teams={teams} matches={matches} filterKey={filter} />}
     </AppScreen>
   );
 }
@@ -118,6 +118,7 @@ function GamesRegistry({ games, teams, divisions = {}, filtered = false, onDelet
             scoreB={g.scoreB}
             caption={formatKickoff(g.kickoffAt)}
           >
+            {finalDetail(g) && <strong className="set-line">{finalDetail(g)}</strong>}
             {divisions[g.divisionId]
               ? <span className="league-tag">{divisions[g.divisionId].league} · {divisions[g.divisionId].label}</span>
               : <span className="league-tag friendly">Friendly</span>}
@@ -143,7 +144,7 @@ function GamesRegistry({ games, teams, divisions = {}, filtered = false, onDelet
   );
 }
 
-function TeamStats({ teams, matches = () => true, filterKey = 'all' }) {
+function TeamStats({ sport, teams, matches = () => true, filterKey = 'all' }) {
   const [selectedTeamId, setSelectedTeamId] = useState('');
   const [rows, setRows] = useState(null);
   const [loadingTeam, setLoadingTeam] = useState(false);
@@ -161,11 +162,11 @@ function TeamStats({ teams, matches = () => true, filterKey = 'all' }) {
       listPlaysForGames(teamGames.map((g) => g.id)),
       listRosterSlots(teamId),
     ]);
-    const totals = buildTeamTotals(teamGames, plays, teamId);
+    const totals = teamTotals(sport, teamGames, plays, teamId);
     const merged = slots.map((s) => ({
       number: s.number,
       name: s.personName,
-      ...(totals[s.number] || { td: 0, passTD: 0, ints: 0, sacks: 0, safeties: 0, conversions: 0, points: 0 }),
+      ...(totals[s.number] || emptyRow(sport)),
     }));
     setRows(merged);
     setLoadingTeam(false);
@@ -186,7 +187,7 @@ function TeamStats({ teams, matches = () => true, filterKey = 'all' }) {
       {loadingTeam && <p className="empty-state">Loading...</p>}
 
       {!loadingTeam && rows && (
-        <StatTable key={selectedTeamId} rows={rows} emptyText="This team has no roster yet. Add players under Manage Teams." />
+        <StatTable key={selectedTeamId} sport={sport} rows={rows} emptyText="This team has no roster yet. Add players under Manage Teams." />
       )}
     </>
   );

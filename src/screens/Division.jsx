@@ -8,6 +8,7 @@ import {
   completeDivision, reopenDivision, WEEKDAYS, STAGES,
 } from '../lib/dataStore.js';
 import { addDays, nextWeekday, combine, timeOf, toDateStr, formatDay, formatTime, weekdayOf, parseTimeSlots } from '../lib/dates.js';
+import { fieldWord } from '../lib/sports.js';
 import { friendly } from './Leagues.jsx';
 import { useNavigate } from 'react-router-dom';
 
@@ -111,7 +112,7 @@ export default function Division() {
     const twice = Object.keys(count).filter((id) => count[id] > 1).map((id) => teams.find((t) => t.id === id)?.name);
     if (twice.length) warnings.push(`${twice.join(', ')} ${twice.length === 1 ? 'plays' : 'play'} more than once this week.`);
     const sameSlot = rows.filter((r, i) => rows.findIndex((x) => x.time === r.time && x.field === r.field) !== i);
-    if (sameSlot.length) warnings.push('Two games share the same time and field.');
+    if (sameSlot.length) warnings.push('Two games share the same time and place.');
     const lastWeek = weeks[weeks.length - 1];
     if (lastWeek && date <= toDateStr(new Date(lastWeek.fixtures[0].kickoffAt))) warnings.push(`${formatDay(date)} is on or before the last scheduled week.`);
     if (stage === 'final' && rows.length > 1) warnings.push('A final usually has one game.');
@@ -233,6 +234,7 @@ export default function Division() {
               draft={editingWeek}
               setDraft={setEditingWeek}
               teams={enrolledTeams}
+              court={fieldWord(division.sport)}
               defaultField={division.field}
               onSave={saveWeek}
               onCancel={() => { setEditingWeek(null); setError(''); }}
@@ -255,7 +257,7 @@ export default function Division() {
   );
 }
 
-function WeekEditor({ draft, setDraft, teams, defaultField, onSave, onCancel }) {
+function WeekEditor({ draft, setDraft, teams, court, defaultField, onSave, onCancel }) {
   const setRow = (i, changes) => setDraft({ ...draft, rows: draft.rows.map((r, j) => (j === i ? { ...r, ...changes } : r)) });
   const usedIds = (i) => draft.rows.flatMap((r, j) => (j === i ? [] : [r.teamAId, r.teamBId])).filter(Boolean);
 
@@ -279,7 +281,7 @@ function WeekEditor({ draft, setDraft, teams, defaultField, onSave, onCancel }) 
           <div key={i} className="roster-edit">
             <div className="inline-row">
               <input type="time" step={900} className="field field-sm" aria-label="Time" value={r.time} onChange={(e) => setRow(i, { time: e.target.value })} />
-              <input className="field field-sm" aria-label="Field" placeholder="Field" value={r.field || ''} onChange={(e) => setRow(i, { field: e.target.value })} />
+              <input className="field field-sm" aria-label={court} placeholder={court} value={r.field || ''} onChange={(e) => setRow(i, { field: e.target.value })} />
             </div>
             <TeamSelect label="Local" value={r.teamAId} teams={teams} used={usedIds(i)} other={r.teamBId} onChange={(v) => setRow(i, { teamAId: v })} />
             <TeamSelect label="Visitor" value={r.teamBId} teams={teams} used={usedIds(i)} other={r.teamAId} onChange={(v) => setRow(i, { teamBId: v })} />
@@ -325,12 +327,13 @@ function DivisionSettings({ division, onSaved, setError }) {
   const [slots, setSlots] = useState(division.timeSlots.join(', '));
   const [field, setField] = useState(division.field);
   const parsed = parseTimeSlots(slots);
+  const court = fieldWord(division.sport);
   return (
     <div className="roster-edit">
-      <strong style={{ color: 'var(--ink)' }}>Usual game times and field</strong>
+      <strong style={{ color: 'var(--ink)' }}>Usual game times and {court.toLowerCase()}</strong>
       <p className="muted small">New weeks start with these. You can still change any single game.</p>
       <input className="field field-sm" aria-label="Game times" value={slots} onChange={(e) => setSlots(e.target.value)} />
-      <input className="field field-sm" aria-label="Field" placeholder="Field" value={field} onChange={(e) => setField(e.target.value)} />
+      <input className="field field-sm" aria-label={court} placeholder={court} value={field} onChange={(e) => setField(e.target.value)} />
       <button
         type="button"
         className="btn btn-secondary btn-sm"
@@ -339,7 +342,7 @@ function DivisionSettings({ division, onSaved, setError }) {
           try { await updateDivision(division.id, { timeSlots: parsed, field }); await onSaved(); } catch (err) { setError(friendly(err)); }
         }}
       >
-        Save times and field
+        Save times and {court.toLowerCase()}
       </button>
     </div>
   );

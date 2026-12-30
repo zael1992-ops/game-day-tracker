@@ -7,7 +7,7 @@ import StatTable from './StatTable.jsx';
 //   Stats Table: one team at a time in the same table as Statistics,
 //                with a switch between the two teams
 // Only players who did something in this game are listed.
-export default function GameStats({ nameA, nameB, rowsA, rowsB, namesA = {}, namesB = {} }) {
+export default function GameStats({ sport, nameA, nameB, rowsA, rowsB, namesA = {}, namesB = {} }) {
   const [view, setView] = useState('sheet'); // 'sheet' | 'table'
   const [side, setSide] = useState('A');
 
@@ -21,7 +21,7 @@ export default function GameStats({ nameA, nameB, rowsA, rowsB, namesA = {}, nam
       </div>
 
       {view === 'sheet' ? (
-        <StatSheet nameA={nameA} nameB={nameB} rowsA={rowsA} rowsB={rowsB} namesA={namesA} namesB={namesB} />
+        <StatSheet sport={sport} nameA={nameA} nameB={nameB} rowsA={rowsA} rowsB={rowsB} namesA={namesA} namesB={namesB} />
       ) : (
         <>
           <div className="team-switch" role="tablist" aria-label="Team">
@@ -48,6 +48,7 @@ export default function GameStats({ nameA, nameB, rowsA, rowsB, namesA = {}, nam
           </div>
           <StatTable
             key={side}
+            sport={sport}
             rows={side === 'A' ? withNames(rowsA, namesA) : withNames(rowsB, namesB)}
             emptyText={`No stats logged for ${side === 'A' ? nameA : nameB} in this game.`}
           />

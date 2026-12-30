@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import AppScreen from '../components/AppScreen.jsx';
 import SportTag from '../components/SportTag.jsx';
 import GameCard from '../components/GameCard.jsx';
+import { finalDetail } from '../lib/scoring.js';
 import { formatKickoff } from '../lib/kickoff.js';
 import { listMyPendingGames, listTeams, confirmGame, rejectGame } from '../lib/dataStore.js';
 
@@ -48,6 +49,7 @@ export default function PendingReviews() {
             scoreB={g.scoreB}
             caption={formatKickoff(g.kickoffAt)}
           >
+            {finalDetail(g) && <strong className="set-line">{finalDetail(g)}</strong>}
             <SportTag sport={g.sport} />
             <p className="small">Final stats need your OK before they count.</p>
             <Link to={`/game/${g.id}/summary`} className="text-button" style={{ alignSelf: 'flex-start', fontSize: 14 }}>View stat sheet</Link>

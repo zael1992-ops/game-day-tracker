@@ -3,6 +3,10 @@ import { useNavigate, Link } from 'react-router-dom';
 import HeroBack from '../components/HeroBack.jsx';
 import { listTeams, insertGame } from '../lib/dataStore.js';
 import { useSport } from '../lib/SportContext.jsx';
+import { startWord } from '../lib/sports.js';
+import { VOLLEYBALL } from '../lib/scoring.js';
+import { DEFAULT_FORMAT, DEFAULT_TEAM_SIZE } from '../lib/volleyball.js';
+import FormatPicker from '../components/FormatPicker.jsx';
 import { roundToQuarterHour, toLocalInputValue } from '../lib/kickoff.js';
 
 export default function NewGame() {
@@ -11,6 +15,9 @@ export default function NewGame() {
   const [teams, setTeams] = useState([]);
   const [teamAId, setTeamAId] = useState('');
   const [teamBId, setTeamBId] = useState('');
+  const isVolleyball = sportId === VOLLEYBALL;
+  const [format, setFormat] = useState(DEFAULT_FORMAT);
+  const [teamSize, setTeamSize] = useState(DEFAULT_TEAM_SIZE);
   const [starting, setStarting] = useState(false);
   // Pre-filled with the nearest 15-minute mark; editable for late starts
   // or games logged after the fact.
@@ -24,6 +31,7 @@ export default function NewGame() {
     setStarting(true);
     const game = await insertGame({
       sport: sportId,
+      ...(isVolleyball ? { format, teamSize } : {}),
       teamAId: teamAId || null,
       teamBId: teamBId || null,
       teamAName: teamAId ? null : 'Team 1',
@@ -52,7 +60,9 @@ export default function NewGame() {
           {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select>
 
-        <label htmlFor="kickoff" className="hero-label">Kickoff</label>
+        {isVolleyball && <FormatPicker format={format} teamSize={teamSize} onFormat={setFormat} onTeamSize={setTeamSize} />}
+
+        <label htmlFor="kickoff" className="hero-label">{startWord(sportId)}</label>
         <input
           id="kickoff"
           type="datetime-local"

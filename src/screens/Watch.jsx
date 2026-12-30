@@ -1,11 +1,12 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import { getSharedGame } from '../lib/dataStore.js';
-import PlayByPlay from '../components/PlayByPlay.jsx';
+import GamePlays from '../components/GamePlays.jsx';
 import GameHeader from '../components/GameHeader.jsx';
 import ScoreBox from '../components/ScoreBox.jsx';
 import GameStats from '../components/GameStats.jsx';
-import { tallyGame } from '../lib/statsHelpers.js';
+import { gameRows, gameScore } from '../lib/scoring.js';
+import { setsLine } from '../lib/volleyball.js';
 import { formatKickoff } from '../lib/kickoff.js';
 
 // Public, read-only spectator view. No login: everything comes through the
@@ -85,17 +86,19 @@ export default function Watch() {
     );
   }
 
-  const scoreA = game.plays.filter((p) => p.side === 'A').reduce((s, p) => s + p.points, 0);
-  const scoreB = game.plays.filter((p) => p.side === 'B').reduce((s, p) => s + p.points, 0);
+  const { A: scoreA, B: scoreB, setScores, detail } = gameScore(game, game.plays);
+  const sets = setScores?.length ? setsLine(setScores, game.format) : '';
   const kickoff = game.kickoffAt || game.createdAt;
-  const tallyA = isLive ? [] : tallyGame(game.plays.filter((p) => p.side === 'A')).sort((a, b) => b.points - a.points);
-  const tallyB = isLive ? [] : tallyGame(game.plays.filter((p) => p.side === 'B')).sort((a, b) => b.points - a.points);
+  const tallyA = isLive ? [] : gameRows(game.sport, game.plays, 'A');
+  const tallyB = isLive ? [] : gameRows(game.sport, game.plays, 'B');
 
   return (
     <div className="screen-light">
       <GameHeader />
       <main className="page">
         <ScoreBox nameA={game.teamAName} nameB={game.teamBName} scoreA={scoreA} scoreB={scoreB} logoA={game.teamALogo} logoB={game.teamBLogo}>
+          {isLive && detail && <strong className="set-line">{detail}</strong>}
+          {sets && <strong className="set-line">{sets}</strong>}
           {kickoff && <span>{formatKickoff(kickoff)}</span>}
           <span className={`chip ${isLive ? 'chip-red' : 'chip-dark'}`}>{isLive ? 'LIVE' : 'FINAL'}</span>
         </ScoreBox>
@@ -103,7 +106,7 @@ export default function Watch() {
         {!isLive && (
           <>
             <h2 className="section-title">Stat Sheet</h2>
-            <GameStats nameA={game.teamAName} nameB={game.teamBName} rowsA={tallyA} rowsB={tallyB} />
+            <GameStats sport={game.sport} nameA={game.teamAName} nameB={game.teamBName} rowsA={tallyA} rowsB={tallyB} />
           </>
         )}
 
@@ -114,7 +117,7 @@ export default function Watch() {
         )}
 
         <h2 className="section-title">Play by Play</h2>
-        <PlayByPlay plays={game.plays} readOnly teamAName={game.teamAName} teamBName={game.teamBName} />
+        <GamePlays sport={game.sport} format={game.format} plays={game.plays} teamAName={game.teamAName} teamBName={game.teamBName} />
       </main>
     </div>
   );

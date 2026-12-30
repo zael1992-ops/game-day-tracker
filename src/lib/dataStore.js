@@ -17,6 +17,26 @@ const sportOf = (row) => row.sport ?? DEFAULT_SPORT;
 // football keeps working even if the app goes live before sports.sql runs.
 const sportColumn = (sport) => (sport && sport !== DEFAULT_SPORT ? { sport } : {});
 
+// Supabase returns at most 1,000 rows per request and doesn't say when it
+// stopped there. Volleyball saves every rally, so reading the plays of a
+// dozen matches would silently lose some. This reads page after page, and
+// splits long id lists so the request address doesn't get too long.
+const PAGE = 1000;
+const IDS_PER_REQUEST = 100;
+async function fetchAllByIds(ids, buildQuery) {
+  const rows = [];
+  for (let i = 0; i < ids.length; i += IDS_PER_REQUEST) {
+    const chunk = ids.slice(i, i + IDS_PER_REQUEST);
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await buildQuery(chunk).order('id').range(from, from + PAGE - 1);
+      if (error) throw error;
+      rows.push(...data);
+      if (data.length < PAGE) break;
+    }
+  }
+  return rows;
+}
+
 // Lists take an optional sport id. Leave it out to get every sport.
 const bySport = (sport) => (item) => !sport || item.sport === sport;
 
@@ -35,6 +55,9 @@ function fromGameRow(r) {
     scoreA: r.score_a,
     scoreB: r.score_b,
     status: r.status,
+    format: r.format ?? null,
+    teamSize: r.team_size ?? null,
+    setScores: r.set_scores ?? null,
     shareToken: r.share_token,
     ownerId: r.owner_id,
     deletedAt: r.deleted_at ?? null,
@@ -178,11 +201,13 @@ export async function getGame(gameId) {
   return fromGameRow(data);
 }
 
-export async function insertGame({ teamAId, teamBId, teamAName, teamBName, kickoffAt, fixtureId = null, divisionId = null, sport }) {
+export async function insertGame({ teamAId, teamBId, teamAName, teamBName, kickoffAt, fixtureId = null, divisionId = null, sport, format, teamSize }) {
   const row = { team_a_id: teamAId, team_b_id: teamBId, team_a_name: teamAName, team_b_name: teamBName, ...sportColumn(sport) };
   if (kickoffAt) row.kickoff_at = kickoffAt;
   if (fixtureId) row.fixture_id = fixtureId;
   if (divisionId) row.division_id = divisionId;
+  if (format) row.format = format;
+  if (teamSize) row.team_size = teamSize;
   const { data, error } = await supabase
     .from('games')
     .insert(row)
@@ -192,8 +217,16 @@ export async function insertGame({ teamAId, teamBId, teamAName, teamBName, kicko
   return fromGameRow(data);
 }
 
-export async function updateGameStatus(gameId, status, scoreA, scoreB) {
-  const { error } = await supabase.from('games').update({ status, score_a: scoreA, score_b: scoreB }).eq('id', gameId);
+export async function updateGameStatus(gameId, status, scoreA, scoreB, setScores = null) {
+  const row = { status, score_a: scoreA, score_b: scoreB };
+  if (setScores) row.set_scores = setScores;
+  const { error } = await supabase.from('games').update(row).eq('id', gameId);
+  if (error) throw error;
+}
+
+// Volleyball only, and only offered before the first point.
+export async function updateGameFormat(gameId, format, teamSize) {
+  const { error } = await supabase.from('games').update({ format, team_size: teamSize }).eq('id', gameId);
   if (error) throw error;
 }
 
@@ -357,20 +390,8 @@ export async function listPlays(gameId) {
 }
 
 export async function listPlaysForGames(gameIds) {
-  if (gameIds.length === 0) return [];
-  const { data, error } = await supabase.from('plays').select('*').in('game_id', gameIds).eq('is_undone', false);
-  if (error) throw error;
-  return data.map(fromPlayRow);
-}
-
-export async function listConfirmedPlays() {
-  const { data: confirmedGames, error: gamesError } = await supabase.from('games').select('id').eq('status', 'confirmed').is('deleted_at', null);
-  if (gamesError) throw gamesError;
-  const ids = confirmedGames.map((g) => g.id);
-  if (ids.length === 0) return [];
-  const { data, error } = await supabase.from('plays').select('*').in('game_id', ids).eq('is_undone', false);
-  if (error) throw error;
-  return data.map(fromPlayRow);
+  const rows = await fetchAllByIds(gameIds, (ids) => supabase.from('plays').select('*').in('game_id', ids).eq('is_undone', false));
+  return rows.map(fromPlayRow);
 }
 
 export async function insertPlay({ gameId, side, type, subType = null, primaryNumber, secondaryNumber = null, points = 0 }) {
@@ -581,9 +602,7 @@ export async function startFixtureGame(f) {
 
 // Last logged play per game, for the GM's Live now screen.
 export async function lastPlayTimes(gameIds) {
-  if (gameIds.length === 0) return {};
-  const { data, error } = await supabase.from('plays').select('game_id, created_at').in('game_id', gameIds);
-  if (error) throw error;
+  const data = await fetchAllByIds(gameIds, (ids) => supabase.from('plays').select('id, game_id, created_at').in('game_id', ids));
   const out = {};
   for (const r of data) if (!out[r.game_id] || r.created_at > out[r.game_id]) out[r.game_id] = r.created_at;
   return out;

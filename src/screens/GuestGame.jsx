@@ -8,6 +8,9 @@ import TeamPanel from '../components/TeamPanel.jsx';
 import TdChooser from '../components/TdChooser.jsx';
 import GameHeader, { BackButton } from '../components/GameHeader.jsx';
 import ScoreBox from '../components/ScoreBox.jsx';
+import GuestVolleyball from './GuestVolleyball.jsx';
+import { useSport } from '../lib/SportContext.jsx';
+import { VOLLEYBALL } from '../lib/scoring.js';
 import GameStats from '../components/GameStats.jsx';
 
 // Entirely self-contained: no Supabase, no localStorage, not even
@@ -17,6 +20,11 @@ import GameStats from '../components/GameStats.jsx';
 let guestPlayCounter = 0;
 
 export default function GuestGame() {
+  const { sportId } = useSport();
+  return sportId === VOLLEYBALL ? <GuestVolleyball /> : <GuestFootball />;
+}
+
+function GuestFootball() {
   const navigate = useNavigate();
   const [phase, setPhase] = useState('live'); // 'live' | 'summary'
   const [plays, setPlays] = useState([]);

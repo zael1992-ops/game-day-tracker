@@ -8,8 +8,8 @@
 export const DEFAULT_SPORT = 'flag_football';
 
 export const SPORTS = [
-  { id: 'flag_football', name: 'Flag Football', available: true },
-  { id: 'beach_volleyball', name: 'Beach Volleyball', available: false },
+  { id: 'flag_football', name: 'Flag Football', available: true, startWord: 'Kickoff', fieldWord: 'Field' },
+  { id: 'beach_volleyball', name: 'Beach Volleyball', available: true, startWord: 'Start', fieldWord: 'Court' },
 ];
 
 export const availableSports = SPORTS.filter((s) => s.available);
@@ -17,6 +17,10 @@ export const availableSports = SPORTS.filter((s) => s.available);
 export function getSport(id) {
   return SPORTS.find((s) => s.id === id) || null;
 }
+
+// Words that change with the sport: "Kickoff" or "Start", "Field" or "Court".
+export const startWord = (id) => getSport(id)?.startWord || 'Kickoff';
+export const fieldWord = (id) => getSport(id)?.fieldWord || 'Field';
 
 export function isAvailable(id) {
   return availableSports.some((s) => s.id === id);

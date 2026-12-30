@@ -76,3 +76,27 @@ export function CloseIcon({ size = 20 }) {
     </svg>
   );
 }
+
+// Placeholders for beach volleyball until there are ones from Figma.
+export function PlayersIcon() {
+  return (
+    <svg width="22" height="20" viewBox="0 0 22 20" fill="none" aria-hidden="true">
+      <path
+        d="M8 9.5A3.75 3.75 0 1 0 8 2a3.75 3.75 0 0 0 0 7.5ZM1 18.25c0-3.2 3-5.5 7-5.5s7 2.3 7 5.5M14.5 2.3a3.75 3.75 0 0 1 0 6.9M17 13.2c2.4.8 4 2.6 4 5.05"
+        stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function VolleyballIcon() {
+  return (
+    <svg width="21" height="21" viewBox="0 0 21 21" fill="none" aria-hidden="true">
+      <circle cx="10.5" cy="10.5" r="9.5" stroke="currentColor" strokeWidth="1.5" />
+      <path
+        d="M10.5 10.5C10.5 6.5 8.6 3 5.3 2.6M10.5 10.5c3.5-2 7.4-1.9 9.4.6M10.5 10.5c-3.4 2-5.4 5.3-4.3 8.4M11 1c2.8 1.5 4.6 4 5.1 7.1M18.3 16c-2.8 1.4-6 1.4-8.9-.1M2 15c-.2-3.1 1-6 3.6-7.9"
+        stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"
+      />
+    </svg>
+  );
+}

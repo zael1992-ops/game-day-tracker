@@ -1717,3 +1717,146 @@ select.field {
   border-bottom: 2.5px solid currentColor;
   transform: translateY(-3px) rotate(45deg);
 }
+
+/* Beach volleyball live hub */
+.tracker-btn:disabled {
+  opacity: 0.4;
+  box-shadow: none;
+}
+
+.tracker-btn-small {
+  font-size: 17px;
+  line-height: 1.15;
+}
+
+.volley-band {
+  margin: 0 -16px;
+  background: #fff;
+  box-shadow: var(--shadow);
+}
+
+.volley-band-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 64px;
+  align-items: center;
+  padding: 10px 16px 6px;
+  min-height: 104px;
+}
+
+.volley-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.volley-serving {
+  min-height: 18px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.volley-score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.15;
+}
+
+.volley-set {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.volley-note {
+  height: 84px;
+  padding: 6px 16px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 15px;
+  text-align: center;
+  color: var(--text);
+}
+
+.volley-note.is-alert {
+  background: var(--orange);
+  color: var(--ink);
+  font-size: 22px;
+}
+
+.volley-note.is-done {
+  background: #dcf7ea;
+  color: var(--green-ink);
+  font-size: 17px;
+}
+
+.volley-serve {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+}
+
+.volley-serve .btn {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.volley-change {
+  margin-left: 10px;
+  font-size: 14px;
+  padding: 8px 0;
+}
+
+.player-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.player-btn {
+  min-height: 72px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--bg);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: var(--ink);
+  min-width: 0;
+}
+
+.player-btn:active {
+  background: var(--line);
+}
+
+.player-btn-num {
+  font-family: var(--font-display);
+  font-size: 24px;
+}
+
+.player-btn-name {
+  font-size: 14px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.set-line {
+  color: var(--ink);
+  font-size: 15px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
