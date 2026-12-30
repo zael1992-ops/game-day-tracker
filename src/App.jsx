@@ -1,9 +1,12 @@
 import { HashRouter, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './lib/AuthContext.jsx';
+import { SportProvider } from './lib/SportContext.jsx';
+import RequireSport from './components/RequireSport.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import Welcome from './screens/Welcome.jsx';
 import SignUp from './screens/SignUp.jsx';
 import LogIn from './screens/LogIn.jsx';
+import ChooseSport from './screens/ChooseSport.jsx';
 import Home from './screens/Home.jsx';
 import ManageTeams from './screens/ManageTeams.jsx';
 import NewGame from './screens/NewGame.jsx';
@@ -28,30 +31,36 @@ import './styles/tokens.css';
 export default function App() {
   return (
     <AuthProvider>
-      <HashRouter>
-        <Routes>
-          <Route path="/" element={<Welcome />} />
-          <Route path="/signup" element={<SignUp />} />
-          <Route path="/login" element={<LogIn />} />
-          <Route path="/forgot-password" element={<ForgotPassword />} />
-          <Route path="/guest/new" element={<GuestGame />} />
-          <Route path="/watch/:token" element={<Watch />} />
+      <SportProvider>
+        <HashRouter>
+          <Routes>
+            <Route path="/" element={<Welcome />} />
+            <Route path="/signup" element={<SignUp />} />
+            <Route path="/login" element={<LogIn />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/guest/new" element={<RequireSport><GuestGame /></RequireSport>} />
+            <Route path="/watch/:token" element={<Watch />} />
 
-          <Route path="/home" element={<ProtectedRoute><Home /></ProtectedRoute>} />
-          <Route path="/teams" element={<ProtectedRoute><ManageTeams /></ProtectedRoute>} />
-          <Route path="/game/new" element={<ProtectedRoute><NewGame /></ProtectedRoute>} />
-          <Route path="/game/:gameId/live" element={<ProtectedRoute><LiveHub /></ProtectedRoute>} />
-          <Route path="/game/:gameId/summary" element={<ProtectedRoute><Summary /></ProtectedRoute>} />
-          <Route path="/stats" element={<ProtectedRoute><Stats /></ProtectedRoute>} />
-          <Route path="/games/active" element={<ProtectedRoute><ActiveGames /></ProtectedRoute>} />
-          <Route path="/games/pending" element={<ProtectedRoute><PendingReviews /></ProtectedRoute>} />
-          <Route path="/games/today" element={<ProtectedRoute><TodaysGames /></ProtectedRoute>} />
-          <Route path="/live" element={<ProtectedRoute><LiveNow /></ProtectedRoute>} />
-          <Route path="/leagues" element={<ProtectedRoute><Leagues /></ProtectedRoute>} />
-          <Route path="/divisions/:divisionId" element={<ProtectedRoute><Division /></ProtectedRoute>} />
-          <Route path="/deleted" element={<ProtectedRoute><RecentlyDeleted /></ProtectedRoute>} />
-        </Routes>
-      </HashRouter>
+            <Route path="/sport" element={<ChooseSport />} />
+
+            {/* RequireSport: screens that show one sport at a time. The rest
+                either cover every sport or use the game's own sport. */}
+            <Route path="/home" element={<ProtectedRoute><RequireSport><Home /></RequireSport></ProtectedRoute>} />
+            <Route path="/teams" element={<ProtectedRoute><RequireSport><ManageTeams /></RequireSport></ProtectedRoute>} />
+            <Route path="/game/new" element={<ProtectedRoute><RequireSport><NewGame /></RequireSport></ProtectedRoute>} />
+            <Route path="/game/:gameId/live" element={<ProtectedRoute><LiveHub /></ProtectedRoute>} />
+            <Route path="/game/:gameId/summary" element={<ProtectedRoute><Summary /></ProtectedRoute>} />
+            <Route path="/stats" element={<ProtectedRoute><RequireSport><Stats /></RequireSport></ProtectedRoute>} />
+            <Route path="/games/active" element={<ProtectedRoute><ActiveGames /></ProtectedRoute>} />
+            <Route path="/games/pending" element={<ProtectedRoute><PendingReviews /></ProtectedRoute>} />
+            <Route path="/games/today" element={<ProtectedRoute><RequireSport><TodaysGames /></RequireSport></ProtectedRoute>} />
+            <Route path="/live" element={<ProtectedRoute><LiveNow /></ProtectedRoute>} />
+            <Route path="/leagues" element={<ProtectedRoute><RequireSport><Leagues /></RequireSport></ProtectedRoute>} />
+            <Route path="/divisions/:divisionId" element={<ProtectedRoute><Division /></ProtectedRoute>} />
+            <Route path="/deleted" element={<ProtectedRoute><RecentlyDeleted /></ProtectedRoute>} />
+          </Routes>
+        </HashRouter>
+      </SportProvider>
     </AuthProvider>
   );
 }

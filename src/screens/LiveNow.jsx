@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AppScreen from '../components/AppScreen.jsx';
+import SportTag from '../components/SportTag.jsx';
 import GameCard from '../components/GameCard.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import { useAuth } from '../lib/AuthContext.jsx';
@@ -120,6 +121,7 @@ export default function LiveNow() {
                 scoreB={s.B}
                 caption={`Kickoff ${formatKickoff(g.kickoffAt)}`}
               >
+                <SportTag sport={g.sport} />
                 <span className={a.stale ? 'stale-note' : 'muted small'} style={{ textAlign: 'center' }}>
                   {a.stale ? `Probably not ended. ${a.text}.` : a.text}
                 </span>

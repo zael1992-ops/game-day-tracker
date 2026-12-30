@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AppScreen from '../components/AppScreen.jsx';
 import GameCard from '../components/GameCard.jsx';
+import { useSport } from '../lib/SportContext.jsx';
 import { listFixturesBetween, startFixtureGame, STAGES } from '../lib/dataStore.js';
 import { addDays, parseDateStr, toDateStr, formatDay, formatTime } from '../lib/dates.js';
 
@@ -17,6 +18,7 @@ const BLOCKED = {
 // track each fixture; everyone else sees it as already being tracked.
 export default function TodaysGames() {
   const navigate = useNavigate();
+  const { sportId } = useSport();
   const [day, setDay] = useState(toDateStr(new Date()));
   const [fixtures, setFixtures] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -29,14 +31,14 @@ export default function TodaysGames() {
     try {
       const from = parseDateStr(d);
       const to = parseDateStr(addDays(d, 1));
-      setFixtures(await listFixturesBetween(from, to));
+      setFixtures(await listFixturesBetween(from, to, { sport: sportId }));
     } catch (err) {
       setError(err.message);
     }
     setLoading(false);
   }
 
-  useEffect(() => { load(day); }, [day]);
+  useEffect(() => { load(day); }, [day, sportId]);
 
   async function start(f) {
     setStarting(f.id);

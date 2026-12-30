@@ -39,7 +39,7 @@ export default function Division() {
       const tree = await listLeagueTree();
       const d = divisionIndex(tree)[divisionId];
       if (!d) throw new Error('This division no longer exists.');
-      const [allTeams, ids, fx] = await Promise.all([listTeams(), listDivisionTeamIds(divisionId), listFixtures(divisionId)]);
+      const [allTeams, ids, fx] = await Promise.all([listTeams({ sport: d.sport }), listDivisionTeamIds(divisionId), listFixtures(divisionId)]);
       setDivision(d);
       setTeams(allTeams);
       setEnrolled(ids);

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import AppScreen from '../components/AppScreen.jsx';
+import { useSport } from '../lib/SportContext.jsx';
 import { useAuth } from '../lib/AuthContext.jsx';
 import {
   listLeagueTree, insertLeague, deleteLeague, insertSeason, deleteSeason, insertDivision,
@@ -12,6 +13,7 @@ import { parseTimeSlots } from '../lib/dates.js';
 // screen for teams and the weekly schedule.
 export default function Leagues() {
   const { isAdmin, loading: authLoading } = useAuth();
+  const { sportId } = useSport();
   const [tree, setTree] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -20,14 +22,14 @@ export default function Leagues() {
 
   async function reload() {
     try {
-      setTree(await listLeagueTree());
+      setTree(await listLeagueTree({ sport: sportId }));
     } catch (err) {
       setError(err.message);
     }
     setLoading(false);
   }
 
-  useEffect(() => { if (isAdmin) reload(); }, [isAdmin]);
+  useEffect(() => { if (isAdmin) reload(); }, [isAdmin, sportId]);
 
   if (!authLoading && !isAdmin) {
     return <AppScreen title="Leagues"><p className="empty-state">Only the GM can set up leagues.</p></AppScreen>;
@@ -93,7 +95,7 @@ export default function Leagues() {
             type="button"
             className="btn btn-primary"
             disabled={!newLeague.trim()}
-            onClick={() => run(async () => { await insertLeague(newLeague); setNewLeague(''); })}
+            onClick={() => run(async () => { await insertLeague(newLeague, sportId); setNewLeague(''); })}
           >
             Create
           </button>

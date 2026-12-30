@@ -2,10 +2,12 @@ import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import HeroBack from '../components/HeroBack.jsx';
 import { listTeams, insertGame } from '../lib/dataStore.js';
+import { useSport } from '../lib/SportContext.jsx';
 import { roundToQuarterHour, toLocalInputValue } from '../lib/kickoff.js';
 
 export default function NewGame() {
   const navigate = useNavigate();
+  const { sportId } = useSport();
   const [teams, setTeams] = useState([]);
   const [teamAId, setTeamAId] = useState('');
   const [teamBId, setTeamBId] = useState('');
@@ -15,12 +17,13 @@ export default function NewGame() {
   const [kickoff, setKickoff] = useState(() => toLocalInputValue(roundToQuarterHour()));
 
   useEffect(() => {
-    listTeams().then(setTeams);
-  }, []);
+    listTeams({ sport: sportId }).then(setTeams);
+  }, [sportId]);
 
   async function startGame() {
     setStarting(true);
     const game = await insertGame({
+      sport: sportId,
       teamAId: teamAId || null,
       teamBId: teamBId || null,
       teamAName: teamAId ? null : 'Team 1',

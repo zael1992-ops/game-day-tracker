@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import AppScreen from '../components/AppScreen.jsx';
 import { listActiveGames, listTeams, listPlaysForGames, abandonGame } from '../lib/dataStore.js';
 import { useAuth } from '../lib/AuthContext.jsx';
+import SportTag from '../components/SportTag.jsx';
 import GameCard from '../components/GameCard.jsx';
 import { formatKickoff } from '../lib/kickoff.js';
 
@@ -58,6 +59,7 @@ export default function ActiveGames() {
             scoreB={scores[g.id]?.B ?? 0}
             caption={`Kickoff ${formatKickoff(g.kickoffAt)}`}
           >
+            <SportTag sport={g.sport} />
             <div className="btn-row">
               <button type="button" className="btn btn-primary btn-sm" onClick={() => navigate(`/game/${g.id}/live`)}>Resume</button>
               <button type="button" className="btn btn-danger btn-sm" onClick={() => handleAbandon(g.id)}>Abandon</button>

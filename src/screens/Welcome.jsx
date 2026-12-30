@@ -1,5 +1,6 @@
 import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../lib/AuthContext.jsx';
+import { availableSports } from '../lib/sports.js';
 import InstallButton from '../components/InstallButton.jsx';
 
 export default function Welcome() {
@@ -20,7 +21,15 @@ export default function Welcome() {
       <div className="hero-body hero-body-bottom">
         <Link to="/signup" className="pill pill-primary">Create Account</Link>
         <Link to="/login" className="pill pill-secondary">Sign In</Link>
-        <Link to="/guest/new" className="pill pill-tertiary">Try as Guest</Link>
+        {/* Guests have no Home to switch sport from, so ask every time once
+            there is more than one to choose. */}
+        <Link
+          to={availableSports.length > 1 ? '/sport' : '/guest/new'}
+          state={{ from: '/guest/new' }}
+          className="pill pill-tertiary"
+        >
+          Try as Guest
+        </Link>
         <p className="hero-note">Trying it out doesn't need an account. Nothing about that game is saved once you're done.</p>
         <InstallButton />
       </div>

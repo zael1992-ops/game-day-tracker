@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import AppScreen from '../components/AppScreen.jsx';
 import { listConfirmedGames, listTeams, listRosterSlots, listPlaysForGames, deleteGame, listLeagueTree, divisionIndex, divisionLabel } from '../lib/dataStore.js';
+import { useSport } from '../lib/SportContext.jsx';
 import { useAuth } from '../lib/AuthContext.jsx';
 import SwipeToDelete from '../components/SwipeToDelete.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
@@ -10,6 +11,7 @@ import StatTable from '../components/StatTable.jsx';
 import { formatKickoff } from '../lib/kickoff.js';
 
 export default function Stats() {
+  const { sportId } = useSport();
   const [tab, setTab] = useState('games'); // 'games' | 'team'
   const [games, setGames] = useState([]);
   const [teams, setTeams] = useState([]);
@@ -19,13 +21,13 @@ export default function Stats() {
   const [filter, setFilter] = useState('all');
 
   useEffect(() => {
-    Promise.all([listConfirmedGames(), listTeams({ includeDeleted: true }), listLeagueTree().catch(() => [])]).then(([g, t, tr]) => {
+    Promise.all([listConfirmedGames({ sport: sportId }), listTeams({ includeDeleted: true, sport: sportId }), listLeagueTree({ sport: sportId }).catch(() => [])]).then(([g, t, tr]) => {
       setGames(g);
       setTeams(t);
       setTree(tr);
       setLoading(false);
     });
-  }, []);
+  }, [sportId]);
 
   const divisions = divisionIndex(tree);
   const matches = (g) => {

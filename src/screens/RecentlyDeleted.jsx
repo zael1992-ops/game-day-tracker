@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import AppScreen from '../components/AppScreen.jsx';
+import SportTag from '../components/SportTag.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import { useAuth } from '../lib/AuthContext.jsx';
 import { formatKickoff } from '../lib/kickoff.js';
@@ -98,6 +99,7 @@ export default function RecentlyDeleted() {
             <div key={g.id} className="game-card">
               <strong className="game-card-name" style={{ WebkitLineClamp: 'unset' }}>{gameTitle(g)}</strong>
               <span className="muted small">{formatKickoff(g.kickoffAt)}</span>
+              <SportTag sport={g.sport} />
               <span className="muted small">{deletedLine(g)}</span>
               <div className="btn-row">
                 <button type="button" className="btn btn-primary btn-sm" onClick={() => run(async () => { await restoreGame(g.id); setGames((p) => p.filter((x) => x.id !== g.id)); })}>Restore</button>
@@ -112,6 +114,7 @@ export default function RecentlyDeleted() {
             <div key={t.id} className="game-card">
               <strong className="game-card-name">{t.name}</strong>
               <span className="muted small">{deletedLine(t)}</span>
+              <SportTag sport={t.sport} />
               <div className="btn-row">
                 <button type="button" className="btn btn-primary btn-sm" onClick={() => run(async () => { await restoreTeam(t.id); setTeams((p) => p.filter((x) => x.id !== t.id)); })}>Restore</button>
                 <button type="button" className="btn btn-danger btn-sm" onClick={() => setToErase({ kind: 'team', item: t })}>Delete forever</button>
