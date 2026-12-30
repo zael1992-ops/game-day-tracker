@@ -20,6 +20,8 @@
 
   /* Photo behind the hero screens. Other sports override it below. */
   --hero-photo: url("/grass-bg.jpg");
+  --hero-shade: linear-gradient(180deg, rgba(10, 26, 18, 0.62) 0%, rgba(10, 26, 18, 0.55) 50%, rgba(10, 26, 18, 0.82) 100%);
+  --hero-base: #0a1a12;
 
   --team-a: var(--green);
   --team-a-ink: var(--green-ink);
@@ -48,10 +50,12 @@
   --color-team-b: var(--team-b);
 }
 
-/* Placeholder sand until there's a photo. Put it in public/ and swap this
-   for url("/sand-bg.jpg"). */
+/* The blur is part of the photo file, which is lighter on phones than
+   blurring it live. */
 :root[data-sport="beach_volleyball"] {
-  --hero-photo: linear-gradient(160deg, #e8c98f, #b98a4a);
+  --hero-photo: url("/sand-bg.jpg");
+  --hero-shade: linear-gradient(180deg, rgba(20, 17, 14, 0.6) 0%, rgba(20, 17, 14, 0.55) 50%, rgba(20, 17, 14, 0.78) 100%);
+  --hero-base: #14110e;
 }
 
 * {
@@ -133,9 +137,9 @@ a {
   min-height: 100vh;
   min-height: 100dvh;
   background:
-    linear-gradient(180deg, rgba(10, 26, 18, 0.62) 0%, rgba(10, 26, 18, 0.55) 50%, rgba(10, 26, 18, 0.82) 100%),
+    var(--hero-shade),
     var(--hero-photo) center / cover no-repeat,
-    #0a1a12;
+    var(--hero-base);
   color: #fff;
   display: flex;
   flex-direction: column;
@@ -1668,7 +1672,7 @@ select.field {
 }
 
 .sport-card-beach_volleyball {
-  background: linear-gradient(rgba(40, 26, 8, 0.5), rgba(40, 26, 8, 0.65)), linear-gradient(160deg, #e8c98f, #b98a4a);
+  background: linear-gradient(rgba(20, 17, 14, 0.6), rgba(20, 17, 14, 0.6)), url("/sand-bg.jpg") center / cover;
 }
 
 .sport-card.is-current {
